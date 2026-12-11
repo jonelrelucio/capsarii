@@ -1,0 +1,13 @@
+CAPSARII | RICOSTRUZIONE HR DA ECG GREZZO — S09
+File Equivital: S09(1).csv | Offset COSMED applicato (solo validazione): +0.0 s
+Finestre elaborate: 10
+Copertura HR media Equivital originale: 0.0% (0/10 finestre >=80%)
+Copertura HR media Ricostruita da ECG:  16.7% (0/10 finestre >=80%)
+Battiti (IBI) validati totali: 307
+Segmenti 10 s: ECG1=2, ECG2=28, Non recuperabili=150, Notch 50 Hz mirato=0
+--- Validazione esterna contro Polar H10 (COSMED) ---
+Coppie 5 s confrontate: 60
+MAE vs Polar H10:  64.94 bpm
+RMSE vs Polar H10: 70.10 bpm
+Pearson r:         -0.1860
+Nota: Polar H10 e' usato esclusivamente per validare l'algoritmo, mai come input wearable.
