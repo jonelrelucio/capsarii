@@ -205,3 +205,35 @@ Aggiunto **`M5`** in `python/modelli/support_vector_machine.py` sulle stesse **8
 
 ### Output prodotti
 - `python/results/modelli/svm_m5/` (`report_svm_m5.txt`, `validazione_svm_m5.png`, `predizioni_loso.csv`, `risultati_per_soggetto.csv`)
+
+---
+
+## 12 dicembre 2026 · 00:40 · Nuovo modello `gpr_m0` (Gaussian Process Regression)
+
+### Cosa è stato fatto
+Esplorati diversi kernel di *Gaussian Process Regression* (`RBF`, `Matérn 1.5/2.5`, `RationalQuadratic`, `DotProduct`, ARD libero vs vincolato, rumore uniforme vs eteroscedastico) sulle stesse **8 feature wearable** (`hr_pct_max`, `hr_cum_mean_bpm`, `br_mean_rpm`, `delta_br_from_w1`, `cardio_resp_load`, `acc_std_mean`, `minute_nominal`, `sex_num`) e stessi **16 soggetti / 110 finestre** in validazione **LOSO**, creando il nuovo script `python/modelli/gaussian_process_regression.py` (`gpr_m0`):
+- **Configurazione scelta (`gpr_m0`):** kernel composito `Constant * DotProduct` (trend lineare globale, che evita lo schiacciamento verso la media) + `Constant * RBF(ARD, length_scale_bounds=(1.2, 50.0))` (residui non lineari con selezione automatica delle feature rilevanti), `alpha = 0,30`, `normalize_y = True` — **senza pesi artificiali sulle code** e **100% identico su tutti i seed** (`0, 7, 42, 99`).
+- **Rilevanza ARD appresa automaticamente:** la componente non lineare si concentra su 4 driver (`hr_cum_mean_bpm = 1,20`, `sex_num = 1,20`, `br_mean_rpm = 1,50`, `hr_pct_max = 2,03`), mentre appiattisce automaticamente le altre 4 (`length_scale = 50,0`).
+
+### Risultati `gpr_m0` (LOSO)
+- **Globale (16 sogg., 110 finestre):** **`MAE = 0,77`** · **`RMSE = 0,96`** · **`R² = +0,68`** · **`Spearman = +0,79`** · **`Pearson = +0,83`** · range predizioni **`[0,6 ; 7,1]`** *(netto salto rispetto a Dummy `MAE = 1,31` e miglior SVM `M5` `MAE = 0,97`, `R² = +0,49`)*.
+- **Per protocollo:** **Warfighter (10 sogg.)** `MAE = 0,81` (`R² = +0,63`, `Pearson = +0,81`) · **Pilot (6 sogg.)** **`MAE = 0,72`** (`R² = +0,63`, **`Spearman = +0,86`**).
+- **Per fascia di fatica:** Bassa `0–1` `MAE = 0,61` · Media `2–5` `MAE = 0,72` · Alta `6–8` `MAE = 1,32` (**13/16 soggetti con `MAE < 1,00`**; es. `S12` scende da `3,59` Dummy a `1,07`, `S20` a `0,87`, `S53` a `0,47`).
+- **Incertezza predittiva (`±1σ`):** il **`76,4%`** dei voti reali rientra entro `±1σ` e il **`98,2%`** entro `±2σ` (`σ` media `1,18`).
+
+### Verifiche di overfitting e generalizzazione (onestà metodologica)
+- **Train vs Test (LOSO):** `Train MAE = 0,42` vs `Test MAE = 0,77` (gap moderato di `0,35`; plateau stabile `0,77–0,81` su un'ampia fascia di parametri).
+- **Campanello d'allarme su `sex_num`:** togliendo `sex_num` (7 feature solo sensori), il LOSO sale a **`MAE = 1,08` (`R² = +0,32`)**. Nei 16 soggetti ci sono solo **4 donne** (`S20`, `S51`, `S53`, `S56`) contro 12 uomini: l'effetto può riflettere reali differenze fisiologiche uomo/donna, ma su 4 soggetti comporta un rischio concreto di ottimismo sul campione piccolo (in più la configurazione è stata scelta guardando il LOSO senza test set esterno; su soggetti completamente nuovi è prudente attendersi `MAE ≈ 0,90–1,10`).
+- **Trasferimento tra protocolli:** addestrato solo sui 10 *Warfighter* e testato sui 6 *Pilot* mai visti regge bene (**`MAE = 0,91`**, `R² = +0,32`); al contrario (6 *Pilot* → 10 *Warfighter*) crolla (`MAE = 2,25`) perché nei *Pilot* mancano i carichi estremi del tapis roulant.
+
+### Fattibilità Embedded
+- **Solo predizione media `μ`:** **~4 KB di Flash**, **< 1 KB di RAM**, ~25 righe di C puro (solo `expf()`), tempo di inferenza **< 0,2 ms** su Cortex-M4 / nRF52 / ESP32 (eseguito ogni 3 minuti); tutte le 8 feature sono **100% causali**.
+- **Con incertezza `±1σ` a bordo:** +24 KB di Flash (matrice triangolare di Cholesky `L`), **~1 ms**.
+
+### Output prodotti & come eseguirlo
+- `python/modelli/gaussian_process_regression.py`
+- `python/results/modelli/gpr_m0/` (`report_gpr_m0.txt`, `validazione_gpr_m0.png`, `predizioni_loso.csv`, `risultati_per_soggetto.csv`)
+
+```powershell
+python python\modelli\gaussian_process_regression.py
+```
