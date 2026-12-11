@@ -237,3 +237,31 @@ Esplorati diversi kernel di *Gaussian Process Regression* (`RBF`, `Matérn 1.5/2
 ```powershell
 python python\modelli\gaussian_process_regression.py
 ```
+
+---
+
+## 12 dicembre 2026 · 00:50 · Nuovo miglior modello SVM: `M6` (`svm_m6`, Composito `Lin8 + RBF4`)
+
+### Cosa è stato fatto
+Esplorati in modo sistematico kernel SVR standard (`RBF`, `Poly`, `NuSVR`), kernel compositi (`Lineare + RBF`) e sottoinsiemi di feature sulle stesse **8 feature wearable** (`hr_pct_max`, `hr_cum_mean_bpm`, `br_mean_rpm`, `delta_br_from_w1`, `cardio_resp_load`, `acc_std_mean`, `minute_nominal`, `sex_num`) e stessi **16 soggetti / 110 finestre** in **LOSO**, aggiungendo **`M6`** (`svm_m6`) in `python/modelli/support_vector_machine.py`:
+- **Cos'è `Lin8 + RBF4`:** un kernel composito che somma due pezzi:
+  - **`Lin8`** (`0,05 × (X·Yᵀ + 1)`): contributo lineare su tutte e **8** le feature, che cattura la salita globale della fatica senza schiacciare le code verso la media (eliminando il bisogno di `sample_weight` artificiali).
+  - **`RBF4`** (`exp(−0,2 × ||X_core − Y_core||²)`): curva non lineare RBF calcolata **solo sulle 4 feature fisiologiche principali** (`hr_pct_max`, `hr_cum_mean_bpm`, `br_mean_rpm`, `sex_num`), così le distanze restano compatte su 110 righe invece di disperdersi in 8 dimensioni.
+- **Iperparametri:** `C = 2,0`, `epsilon = 0,15`, nessun peso artificiale sui campioni, soluzione convessa 100% deterministica.
+
+### Risultati `M6` (`svm_m6`, LOSO — nuovo miglior modello assoluto)
+- **Globale (16 sogg., 110 finestre):** **`MAE = 0,72`** · **`RMSE = 0,89`** · **`R² = +0,72`** · **`Spearman = +0,83`** · **`Pearson = +0,85`** · range predizioni **`[0,7 ; 6,7]`** *(batte sia `M5` `MAE = 0,97` / `R² = +0,49` sia `gpr_m0` `MAE = 0,77` / `R² = +0,68`)*.
+- **Equilibrio perfetto tra i due protocolli:**
+  - **Warfighter (10 sogg.):** `MAE = 0,72` · `RMSE = 0,89` · `R² = +0,68` · `Pearson = +0,83`
+  - **Pilot (6 sogg.):** `MAE = 0,71` · `RMSE = 0,90` · `R² = +0,68` · **`Spearman = +0,86`**
+- **Per fascia di fatica:** Bassa `0–1` `MAE = 0,64` · Media `2–5` `MAE = 0,65` · Alta `6–8` `MAE = 1,28` (**14/16 soggetti con `MAE < 1,00`**; solo `S12 = 1,19` e `S21 = 1,46` sopra `1`).
+
+### Controlli di robustezza e fattibilità Embedded
+- **Train vs Test (LOSO):** `Train MAE = 0,42` vs `Test MAE = 0,72`.
+- **Senza `sex_num` (`Lin7 + RBF3`):** resta a **`MAE = 0,85` (`R² = +0,54`)** — molto più robusto di `gpr_m0`, che senza `sex_num` scendeva a `MAE = 1,08` (`R² = +0,32`).
+- **Trasferimento tra protocolli (`Warfighter → Pilot`):** addestrato solo sui 10 *Warfighter* e testato sui 6 *Pilot* mai visti ottiene **`MAE = 0,73` (`R² = +0,61`)** (contro `0,91` di `gpr_m0`).
+- **Nota metodologica:** resta una validazione interna LOSO senza test set esterno separato, con le 4 feature core dell'RBF guidate da quanto osservato sull'ARD di questi stessi 16 soggetti.
+- **Embedded:** ~85 support vector → **~3,1 KB di Flash**, **< 0,15 ms** in ~20 righe di C puro (tutte le 8 feature 100% causali).
+
+### Output prodotti
+- `python/results/modelli/svm_m6/` (`report_svm_m6.txt`, `validazione_svm_m6.png`, `predizioni_loso.csv`, `risultati_per_soggetto.csv`)

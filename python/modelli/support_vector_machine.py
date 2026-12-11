@@ -9,6 +9,7 @@ Modelli e cartelle separate:
   - M3: SVR Extra Pesato (8 feature, C=5 + pesi Borg alti)  -> python/results/modelli/svm_m3/
   - M4: SVC 3 Fasce (Bassa 0-2, Media 3-5, Alta 6-10)       -> python/results/modelli/svm_m4/
   - M5: SVR Extra Pesato a U (8 feature, C=5 + pesi code)   -> python/results/modelli/svm_m5/
+  - M6: SVR Composito Lin8+RBF4 (8 feat, C=2, eps=0.15)     -> python/results/modelli/svm_m6/
 
 Uso:
   python modelli/support_vector_machine.py
@@ -53,7 +54,7 @@ M0_FEATURES = [
     "protocol_num",
 ]
 
-# M1 / M3 / M4 / M5 — Extra Selezionate (8, leggere per embedded + miglior LOSO)
+# M1 / M3 / M4 / M5 / M6 — Extra Selezionate (8, leggere per embedded + miglior LOSO)
 M1_FEATURES = [
     "hr_pct_max",
     "hr_cum_mean_bpm",
@@ -168,7 +169,7 @@ def write_csv(path, rows):
         w.writerows(rows)
 
 
-def save_reg_bundle(tag, subtitle, extra_note, feat_list, rows, y, groups, protocols, p_dum, p_rbf, bar_color):
+def save_reg_bundle(tag, subtitle, extra_note, feat_list, rows, y, groups, protocols, p_dum, p_rbf, bar_color, kernel_label="SVR RBF"):
     out_dir = MODELS_OUT_ROOT / f"svm_{tag.lower()}"
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -209,9 +210,9 @@ def save_reg_bundle(tag, subtitle, extra_note, feat_list, rows, y, groups, proto
         "",
         "--- Confronto Globale (LOSO) ---",
         fmt_m("Baseline Dummy (media)", m_dum),
-        fmt_m(f"{tag} — SVR RBF ({len(feat_list)} feat)", m_rbf),
+        fmt_m(f"{tag} — {kernel_label} ({len(feat_list)} feat)", m_rbf),
         "",
-        f"--- Dettaglio per Protocollo ({tag} — SVR RBF) ---",
+        f"--- Dettaglio per Protocollo ({tag} — {kernel_label}) ---",
         fmt_m("Warfighter (10 sogg.)", metrics_dict(y[wf_mask], p_rbf[wf_mask])),
         fmt_m("Pilot (6 sogg.)", metrics_dict(y[pl_mask], p_rbf[pl_mask])),
         "",
@@ -234,7 +235,7 @@ def save_reg_bundle(tag, subtitle, extra_note, feat_list, rows, y, groups, proto
     ax1.set_xlim(-0.4, 8.8); ax1.set_ylim(-0.4, 8.8)
     ax1.set_xlabel("Borg CR10 Reale", fontweight="bold"); ax1.set_ylabel("Borg CR10 Predetto (LOSO)", fontweight="bold")
     ax1.set_title(
-        f"{tag} — SVR RBF ({subtitle}, {len(feat_list)} feat)\n"
+        f"{tag} — {kernel_label} ({subtitle}, {len(feat_list)} feat)\n"
         f"MAE={m_rbf['mae']:.2f} | RMSE={m_rbf['rmse']:.2f} | R²={m_rbf['r2']:.2f} | ρ={m_rbf['spearman']:.2f}",
         fontweight="bold", color="#1B365D"
     )
@@ -243,7 +244,7 @@ def save_reg_bundle(tag, subtitle, extra_note, feat_list, rows, y, groups, proto
 
     xs = np.arange(len(subj_rows)); bw = 0.36
     ax2.bar(xs - bw / 2, [r["mae_dummy"] for r in subj_rows], bw, color="#CBD5E1", label=f"Dummy (MAE={m_dum['mae']:.2f})")
-    ax2.bar(xs + bw / 2, [r["mae_svr_rbf"] for r in subj_rows], bw, color=bar_color, label=f"{tag} SVR RBF (MAE={m_rbf['mae']:.2f})")
+    ax2.bar(xs + bw / 2, [r["mae_svr_rbf"] for r in subj_rows], bw, color=bar_color, label=f"{tag} {kernel_label} (MAE={m_rbf['mae']:.2f})")
     ax2.axhline(m_rbf["mae"], color=bar_color, ls="--", lw=0.9, alpha=0.7)
     ax2.set_xticks(xs); ax2.set_xticklabels([r["subject"] for r in subj_rows], fontweight="bold", rotation=35)
     ax2.set_ylabel("MAE (punti Borg CR10)", fontweight="bold")
@@ -355,25 +356,41 @@ def save_m4_classifier(feat_list, rows, y, groups, protocols):
     return out_dir, acc_svc, f1_svc
 
 
+# Indici delle 4 feature core non-lineari in M1_FEATURES: hr_pct_max, hr_cum_mean_bpm, br_mean_rpm, sex_num
+M6_CORE_IDX = [0, 1, 2, 7]
+
+
+def make_lin8_rbf4_kernel(w_lin=0.05, gamma=0.2):
+    """Kernel composito: trend lineare globale su tutte le 8 feature + RBF non lineare sulle 4 core."""
+    def kernel(A, B):
+        lin = w_lin * (A @ B.T + 1.0)
+        Ac = A[:, M6_CORE_IDX]
+        Bc = B[:, M6_CORE_IDX]
+        sq = np.sum(Ac ** 2, axis=1)[:, None] + np.sum(Bc ** 2, axis=1)[None, :] - 2.0 * (Ac @ Bc.T)
+        return lin + np.exp(-gamma * np.maximum(sq, 0.0))
+    return kernel
+
+
 def main():
     rows, y, groups, protocols = load_rows(DATASET_CSV)
     X_m0 = build_X(rows, M0_FEATURES)
     p_dum = run_loso_reg(X_m0, y, groups, lambda: DummyRegressor(strategy="mean"))
 
     reg_specs = [
-        ("M0", "Feature Base", "SVR(kernel='rbf', C=1.0, epsilon=0.5)", M0_FEATURES, 1.0, 0.5, None, "#D4882A"),
-        ("M1", "Extra Selezionate", "SVR(kernel='rbf', C=1.0, epsilon=0.5)", M1_FEATURES, 1.0, 0.5, None, "#2B6CB0"),
-        ("M2", "Tutte le Extra", "SVR(kernel='rbf', C=1.0, epsilon=0.5)", M2_FEATURES, 1.0, 0.5, None, "#7C5295"),
-        ("M3", "Extra Pesato", "SVR(kernel='rbf', C=5.0, epsilon=0.25) + sample_weight = 1 + 0.35*Borg_train", M1_FEATURES, 5.0, 0.25, lambda yt: 1.0 + 0.35 * yt, "#1F7A6E"),
-        ("M5", "Extra Pesato a U", "SVR(kernel='rbf', C=5.0, epsilon=0.25) + sample_weight = 1 + 0.25*(Borg_train - med_train)^2", M1_FEATURES, 5.0, 0.25, lambda yt: 1.0 + 0.25 * (yt - float(np.median(yt))) ** 2, "#C0392B"),
+        ("M0", "Feature Base", "SVR(kernel='rbf', C=1.0, epsilon=0.5)", M0_FEATURES, lambda: SVR(kernel="rbf", C=1.0, epsilon=0.5, gamma="scale"), None, "#D4882A", "SVR RBF"),
+        ("M1", "Extra Selezionate", "SVR(kernel='rbf', C=1.0, epsilon=0.5)", M1_FEATURES, lambda: SVR(kernel="rbf", C=1.0, epsilon=0.5, gamma="scale"), None, "#2B6CB0", "SVR RBF"),
+        ("M2", "Tutte le Extra", "SVR(kernel='rbf', C=1.0, epsilon=0.5)", M2_FEATURES, lambda: SVR(kernel="rbf", C=1.0, epsilon=0.5, gamma="scale"), None, "#7C5295", "SVR RBF"),
+        ("M3", "Extra Pesato", "SVR(kernel='rbf', C=5.0, epsilon=0.25) + sample_weight = 1 + 0.35*Borg_train", M1_FEATURES, lambda: SVR(kernel="rbf", C=5.0, epsilon=0.25, gamma="scale"), lambda yt: 1.0 + 0.35 * yt, "#1F7A6E", "SVR RBF"),
+        ("M5", "Extra Pesato a U", "SVR(kernel='rbf', C=5.0, epsilon=0.25) + sample_weight = 1 + 0.25*(Borg_train - med_train)^2", M1_FEATURES, lambda: SVR(kernel="rbf", C=5.0, epsilon=0.25, gamma="scale"), lambda yt: 1.0 + 0.25 * (yt - float(np.median(yt))) ** 2, "#C0392B", "SVR RBF"),
+        ("M6", "Composito Lin8+RBF4", "SVR(kernel=0.05*(X@Y.T+1) + exp(-0.2*||X_core-Y_core||^2), C=2.0, epsilon=0.15); core=[hr_pct_max, hr_cum_mean_bpm, br_mean_rpm, sex_num]", M1_FEATURES, lambda: SVR(kernel=make_lin8_rbf4_kernel(0.05, 0.2), C=2.0, epsilon=0.15), None, "#0F766E", "SVR Lin+RBF"),
     ]
 
     print("CAPSARII | RIEPILOGO MODELLI SVM (LOSO — 110 righe, 16 soggetti)")
     print(fmt_m("Baseline Dummy (media)", metrics_dict(y, p_dum)))
-    for tag, sub, note, flist, c_val, eps_val, w_fn, col in reg_specs:
+    for tag, sub, note, flist, est_fn, w_fn, col, k_lbl in reg_specs:
         Xm = build_X(rows, flist)
-        p_rbf = run_loso_reg(Xm, y, groups, lambda c=c_val, e=eps_val: SVR(kernel="rbf", C=c, epsilon=e, gamma="scale"), weight_fn=w_fn)
-        out_dir, m_rbf = save_reg_bundle(tag, sub, note, flist, rows, y, groups, protocols, p_dum, p_rbf, col)
+        p_rbf = run_loso_reg(Xm, y, groups, est_fn, weight_fn=w_fn)
+        out_dir, m_rbf = save_reg_bundle(tag, sub, note, flist, rows, y, groups, protocols, p_dum, p_rbf, col, kernel_label=k_lbl)
         print(fmt_m(f"{tag} — {sub} ({len(flist)} feat)", m_rbf) + f" | range=[{p_rbf.min():.1f},{p_rbf.max():.1f}]")
         print(f"    -> {out_dir}")
 
