@@ -1,14 +1,11 @@
 #!/usr/bin/env python3
-"""CAPSARII: modello Support Vector Regression (SVR) — Scenario A (HR + BR + ACC),
-solo feature base (senza extra feature), validato con Leave-One-Subject-Out (LOSO).
+"""CAPSARII: Support Vector Regression (SVR) su dataset wearable (HR + BR + ACC, 110 righe, 16 soggetti),
+validato con Leave-One-Subject-Out (LOSO).
 
-Caratteristiche metodologiche:
-  - Legge python/results/dataset_borg_wearable.csv e seleziona le righe ml_ready_hr_br_acc=True.
-  - Usa esclusivamente le 8 feature base wearable (zero colonne COSMED, zero extra feature).
-  - Validazione esterna Leave-One-Subject-Out (LOSO): il soggetto di test non compare
-    mai nel training, nello scaling o nella selezione degli iperparametri.
-  - Tuning interno (nested GroupKFold) per C, epsilon, gamma e kernel (rbf/linear),
-    confrontato con SVR fisso e baseline Dummy (media).
+Modelli e cartelle separate:
+  - M0 (Feature Base, 8)        -> python/results/modelli/svm_m0/
+  - M1 (Extra Selezionate, 8)   -> python/results/modelli/svm_m1/
+  - M2 (Tutte le Extra, 18)     -> python/results/modelli/svm_m2/
 
 Uso:
   python modelli/support_vector_machine.py
@@ -22,7 +19,7 @@ from scipy.stats import spearmanr
 from sklearn.dummy import DummyRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.metrics import mean_absolute_error, root_mean_squared_error, r2_score
-from sklearn.model_selection import GroupKFold, GridSearchCV, LeaveOneGroupOut
+from sklearn.model_selection import LeaveOneGroupOut
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVR
@@ -32,10 +29,10 @@ import matplotlib.pyplot as plt
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DATASET_CSV = PROJECT_ROOT / "results" / "dataset_borg_wearable.csv"
-OUT_DIR = PROJECT_ROOT / "results" / "modelli" / "svm_scenario_a"
+MODELS_OUT_ROOT = PROJECT_ROOT / "results" / "modelli"
 
-# Le 8 feature base dello Scenario A (senza extra feature)
-BASE_FEATURES = [
+# M0 — Feature Base (8)
+M0_FEATURES = [
     "hr_best_mean_bpm",
     "hr_best_slope_bpm_min",
     "rmssd_ms",
@@ -43,32 +40,58 @@ BASE_FEATURES = [
     "br_slope_rpm_min",
     "acc_std_mean",
     "minute_nominal",
-    "protocol_num",  # 0 = Warfighter, 1 = Pilot
+    "protocol_num",
+]
+
+# M1 — Extra Selezionate (8, leggere per embedded + miglior LOSO)
+M1_FEATURES = [
+    "hr_pct_max",
+    "hr_cum_mean_bpm",
+    "br_mean_rpm",
+    "delta_br_from_w1",
+    "cardio_resp_load",
+    "acc_std_mean",
+    "minute_nominal",
+    "sex_num",
+]
+
+# M2 — Tutte le Extra (18, ablazione)
+M2_FEATURES = M0_FEATURES + [
+    "sex_num",
+    "bmi",
+    "hr_pct_max",
+    "hr_cum_mean_bpm",
+    "br_cum_mean_rpm",
+    "delta_br_from_w1",
+    "cardio_resp_load",
+    "acc_cum_mean",
+    "skin_temp_mean_c",
+    "delta_skin_temp_c",
 ]
 
 
-def load_scenario_a(csv_path):
+def load_rows(csv_path):
     rows = []
     with csv_path.open("r", encoding="utf-8-sig", newline="") as f:
         for r in csv.DictReader(f):
             if r.get("ml_ready_hr_br_acc") != "True":
                 continue
-            r["protocol_num"] = 1.0 if (r.get("protocol") or "").strip().lower() == "pilot" else 0.0
+            r["protocol_num"] = "1.0" if (r.get("protocol") or "").strip().lower() == "pilot" else "0.0"
             rows.append(r)
+    y = np.array([float(r["borg_cr10"]) for r in rows], dtype=np.float64)
+    groups = np.array([r["subject"] for r in rows])
+    protocols = np.array([r["protocol"] for r in rows])
+    return rows, y, groups, protocols
 
-    X = np.full((len(rows), len(BASE_FEATURES)), np.nan, dtype=np.float64)
-    y = np.empty(len(rows), dtype=np.float64)
-    groups = []
-    protocols = []
+
+def build_X(rows, feat_list):
+    X = np.full((len(rows), len(feat_list)), np.nan, dtype=np.float64)
     for i, r in enumerate(rows):
-        y[i] = float(r["borg_cr10"])
-        groups.append(r["subject"])
-        protocols.append(r["protocol"])
-        for j, feat in enumerate(BASE_FEATURES):
-            val = r.get(feat, "")
-            if val not in ("", None):
-                X[i, j] = float(val)
-    return rows, X, y, np.array(groups), np.array(protocols)
+        for j, fn in enumerate(feat_list):
+            v = r.get(fn, "")
+            if v not in ("", None):
+                X[i, j] = float(v)
+    return X
 
 
 def metrics_dict(y_true, y_pred):
@@ -80,211 +103,141 @@ def metrics_dict(y_true, y_pred):
     return {"mae": mae, "rmse": rmse, "r2": r2, "spearman": sp, "pearson": pr}
 
 
-def main():
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    rows, X, y, groups, protocols = load_scenario_a(DATASET_CSV)
-
+def run_loso(X, y, groups, estimator):
     logo = LeaveOneGroupOut()
-    pred_dummy = np.empty_like(y)
-    pred_svr_fixed = np.empty_like(y)
-    pred_svr_tuned = np.empty_like(y)
-
-    param_grid = [
-        {
-            "svr__kernel": ["rbf"],
-            "svr__C": [0.25, 0.5, 1.0, 2.0, 5.0, 10.0],
-            "svr__epsilon": [0.1, 0.25, 0.5, 1.0],
-            "svr__gamma": ["scale", 0.05, 0.1, 0.2],
-        },
-        {
-            "svr__kernel": ["linear"],
-            "svr__C": [0.05, 0.1, 0.25, 0.5, 1.0, 2.0, 5.0],
-            "svr__epsilon": [0.1, 0.25, 0.5, 1.0],
-        },
-    ]
-
-    subj_results = []
-
-    for train_idx, test_idx in logo.split(X, y, groups):
-        subj = groups[test_idx[0]]
-        prot = protocols[test_idx[0]]
-        X_tr, y_tr, g_tr = X[train_idx], y[train_idx], groups[train_idx]
-        X_te, y_te = X[test_idx], y[test_idx]
-
-        # 1) Baseline Dummy (media del training fold)
-        dummy = DummyRegressor(strategy="mean")
-        dummy.fit(X_tr, y_tr)
-        p_dum = dummy.predict(X_te)
-        pred_dummy[test_idx] = p_dum
-
-        # 2) SVR RBF fisso di riferimento (C=1.0, epsilon=0.5)
-        pipe_fixed = Pipeline([
+    preds = np.empty_like(y)
+    for tr, te in logo.split(X, y, groups):
+        pipe = Pipeline([
             ("imputer", SimpleImputer(strategy="median")),
             ("scaler", StandardScaler()),
-            ("svr", SVR(kernel="rbf", C=1.0, epsilon=0.5, gamma="scale")),
+            ("model", estimator),
         ])
-        pipe_fixed.fit(X_tr, y_tr)
-        p_fix = np.clip(pipe_fixed.predict(X_te), 0.0, 10.0)
-        pred_svr_fixed[test_idx] = p_fix
+        pipe.fit(X[tr], y[tr])
+        preds[te] = np.clip(pipe.predict(X[te]), 0.0, 10.0)
+    return preds
 
-        # 3) SVR con Nested CV (GroupKFold interno su training fold -> zero leakage)
-        pipe_base = Pipeline([
-            ("imputer", SimpleImputer(strategy="median")),
-            ("scaler", StandardScaler()),
-            ("svr", SVR()),
-        ])
-        n_inner = min(5, len(np.unique(g_tr)))
-        inner_cv = GroupKFold(n_splits=n_inner)
-        grid = GridSearchCV(
-            pipe_base,
-            param_grid=param_grid,
-            cv=inner_cv.split(X_tr, y_tr, g_tr),
-            scoring="neg_mean_absolute_error",
-            n_jobs=1,
-        )
-        grid.fit(X_tr, y_tr)
-        p_tun = np.clip(grid.predict(X_te), 0.0, 10.0)
-        pred_svr_tuned[test_idx] = p_tun
 
-        subj_results.append({
-            "subject": subj,
-            "protocol": prot,
-            "n_windows": len(test_idx),
-            "borg_mean": round(float(np.mean(y_te)), 2),
-            "mae_dummy": round(float(mean_absolute_error(y_te, p_dum)), 3),
-            "mae_svr_fixed": round(float(mean_absolute_error(y_te, p_fix)), 3),
-            "mae_svr_tuned": round(float(mean_absolute_error(y_te, p_tun)), 3),
-            "best_params": str(grid.best_params_),
-        })
+def fmt_m(label, m):
+    sp = f"{m['spearman']:+.3f}" if math.isfinite(m["spearman"]) else "  ND  "
+    pr = f"{m['pearson']:+.3f}" if math.isfinite(m["pearson"]) else "  ND  "
+    return f"  {label:28s} | MAE={m['mae']:.3f} | RMSE={m['rmse']:.3f} | R2={m['r2']:+.3f} | Spearman={sp} | Pearson={pr}"
 
-    # Metriche globali LOSO
-    m_dum = metrics_dict(y, pred_dummy)
-    m_fix = metrics_dict(y, pred_svr_fixed)
-    m_tun = metrics_dict(y, pred_svr_tuned)
 
-    # Metriche per protocollo
+def write_csv(path, rows):
+    with path.open("w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+        w.writeheader()
+        w.writerows(rows)
+
+
+def save_model_bundle(tag, subtitle, feat_list, rows, y, groups, protocols, p_dum, p_rbf, bar_color):
+    out_dir = MODELS_OUT_ROOT / f"svm_{tag.lower()}"
+    out_dir.mkdir(parents=True, exist_ok=True)
+
     wf_mask = protocols == "Warfighter"
     pl_mask = protocols == "Pilot"
-    m_tun_wf = metrics_dict(y[wf_mask], pred_svr_tuned[wf_mask])
-    m_tun_pl = metrics_dict(y[pl_mask], pred_svr_tuned[pl_mask])
-    m_fix_wf = metrics_dict(y[wf_mask], pred_svr_fixed[wf_mask])
-    m_fix_pl = metrics_dict(y[pl_mask], pred_svr_fixed[pl_mask])
+    subj_list = sorted(set(groups), key=lambda s: int(s[1:]))
 
-    # Salvataggio predizioni riga per riga
-    pred_rows = []
-    for i, r in enumerate(rows):
-        pred_rows.append({
-            "subject": r["subject"],
-            "protocol": r["protocol"],
-            "window_active": r["window_active"],
-            "minute_nominal": r["minute_nominal"],
-            "borg_reale": round(float(y[i]), 2),
-            "borg_pred_dummy": round(float(pred_dummy[i]), 3),
-            "borg_pred_svr_fixed": round(float(pred_svr_fixed[i]), 3),
-            "borg_pred_svr_tuned": round(float(pred_svr_tuned[i]), 3),
-            "abs_err_svr_fixed": round(abs(float(y[i] - pred_svr_fixed[i])), 3),
-            "abs_err_svr_tuned": round(abs(float(y[i] - pred_svr_tuned[i])), 3),
+    m_dum = metrics_dict(y, p_dum)
+    m_rbf = metrics_dict(y, p_rbf)
+
+    subj_rows = []
+    for s in subj_list:
+        m = groups == s
+        subj_rows.append({
+            "subject": s, "protocol": protocols[m][0], "n_windows": int(np.sum(m)),
+            "borg_mean": round(float(np.mean(y[m])), 2),
+            "mae_dummy": round(float(mean_absolute_error(y[m], p_dum[m])), 3),
+            "mae_svr_rbf": round(float(mean_absolute_error(y[m], p_rbf[m])), 3),
         })
+    write_csv(out_dir / "risultati_per_soggetto.csv", subj_rows)
+    write_csv(out_dir / "predizioni_loso.csv", [
+        {
+            "subject": r["subject"], "protocol": r["protocol"], "window_active": r["window_active"],
+            "minute_nominal": r["minute_nominal"], "borg_reale": round(float(y[i]), 2),
+            "borg_pred_dummy": round(float(p_dum[i]), 3),
+            "borg_pred_svr_rbf": round(float(p_rbf[i]), 3),
+            "abs_err_svr_rbf": round(abs(float(y[i] - p_rbf[i])), 3),
+        } for i, r in enumerate(rows)
+    ])
 
-    with (OUT_DIR / "predizioni_loso.csv").open("w", encoding="utf-8", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(pred_rows[0].keys()))
-        w.writeheader()
-        w.writerows(pred_rows)
-
-    subj_results.sort(key=lambda r: int(r["subject"][1:]))
-    with (OUT_DIR / "risultati_per_soggetto.csv").open("w", encoding="utf-8", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(subj_results[0].keys()))
-        w.writeheader()
-        w.writerows(subj_results)
-
-    # Report testuale
-    def fmt_m(label, m):
-        sp = f"{m['spearman']:+.3f}" if math.isfinite(m["spearman"]) else "  ND  "
-        pr = f"{m['pearson']:+.3f}" if math.isfinite(m["pearson"]) else "  ND  "
-        return f"  {label:24s} | MAE={m['mae']:.3f} | RMSE={m['rmse']:.3f} | R2={m['r2']:+.3f} | Spearman={sp} | Pearson={pr}"
-
-    lines = [
-        "CAPSARII | SUPPORT VECTOR MACHINE (SVR) — SCENARIO A (SENZA EXTRA FEATURE)",
-        f"Dataset: {DATASET_CSV.name} | Righe: {len(y)} | Soggetti: {len(subj_results)} (Warfighter: {int(np.sum(wf_mask))}, Pilot: {int(np.sum(pl_mask))})",
-        f"Feature ({len(BASE_FEATURES)}): {', '.join(BASE_FEATURES)}",
-        "Validazione: Leave-One-Subject-Out (LOSO) con scaling/imputazione e GridSearch interni al training fold.",
+    rep = "\n".join([
+        f"CAPSARII | SVR — {tag} ({subtitle}, {len(feat_list)} FEATURE)",
+        f"Dataset: {DATASET_CSV.name} | Righe: {len(y)} | Soggetti: {len(subj_list)} (Warfighter: {int(np.sum(wf_mask))}, Pilot: {int(np.sum(pl_mask))})",
+        f"Feature ({len(feat_list)}): {', '.join(feat_list)}",
+        "Validazione: Leave-One-Subject-Out (LOSO).",
+        "Baseline Dummy: modello di riferimento che ignora i sensori e prevede sempre la media dei voti Borg del training.",
         "",
         "--- Confronto Globale (LOSO) ---",
         fmt_m("Baseline Dummy (media)", m_dum),
-        fmt_m("SVR RBF fisso (C=1)", m_fix),
-        fmt_m("SVR Nested-CV (tuned)", m_tun),
+        fmt_m(f"{tag} — SVR RBF ({len(feat_list)} feat)", m_rbf),
         "",
-        "--- Dettaglio per Protocollo ---",
-        fmt_m("SVR fisso — Warfighter", m_fix_wf),
-        fmt_m("SVR fisso — Pilot", m_fix_pl),
-        fmt_m("SVR tuned — Warfighter", m_tun_wf),
-        fmt_m("SVR tuned — Pilot", m_tun_pl),
+        f"--- Dettaglio per Protocollo ({tag} — SVR RBF) ---",
+        fmt_m("Warfighter (10 sogg.)", metrics_dict(y[wf_mask], p_rbf[wf_mask])),
+        fmt_m("Pilot (6 sogg.)", metrics_dict(y[pl_mask], p_rbf[pl_mask])),
         "",
-        "--- Errore MAE per singolo soggetto (LOSO) ---",
-        f"  {'ID':4s} {'Prot':10s} {'N':>3s} {'BorgM':>5s} {'Dummy':>6s} {'SVR_fix':>7s} {'SVR_tun':>7s}",
-    ]
-    for sr in subj_results:
-        lines.append(
-            f"  {sr['subject']:4s} {sr['protocol']:10s} {sr['n_windows']:3d} {sr['borg_mean']:5.2f} "
-            f"{sr['mae_dummy']:6.2f} {sr['mae_svr_fixed']:7.2f} {sr['mae_svr_tuned']:7.2f}"
-        )
+        "--- MAE per singolo soggetto ---",
+        f"  {'ID':4s} {'Prot':10s} {'N':>3s} {'BorgM':>5s} {'Dummy':>6s} {'SVR':>6s}",
+    ] + [
+        f"  {sr['subject']:4s} {sr['protocol']:10s} {sr['n_windows']:3d} {sr['borg_mean']:5.2f} "
+        f"{sr['mae_dummy']:6.2f} {sr['mae_svr_rbf']:6.2f}"
+        for sr in subj_rows
+    ]) + "\n"
+    (out_dir / f"report_svm_{tag.lower()}.txt").write_text(rep, encoding="utf-8")
 
-    rep_text = "\n".join(lines) + "\n"
-    (OUT_DIR / "report_svm_scenario_a.txt").write_text(rep_text, encoding="utf-8")
-    print(rep_text)
-
-    # Grafico diagnostico a 2 pannelli
-    best_pred = pred_svr_tuned if m_tun["mae"] <= m_fix["mae"] else pred_svr_fixed
-    best_name = "SVR Nested-CV (tuned)" if m_tun["mae"] <= m_fix["mae"] else "SVR RBF fisso (C=1)"
-    best_m = m_tun if m_tun["mae"] <= m_fix["mae"] else m_fix
-
+    # Plot individuale pulito per il modello
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.5, 5.4), gridspec_kw={"width_ratios": [1.0, 1.25]})
-
-    # Pannello 1: Reale vs Predetto
-    x_line = np.linspace(0, 9, 100)
-    ax1.fill_between(x_line, np.clip(x_line - 1, 0, 10), np.clip(x_line + 1, 0, 10),
-                     color="#E6F4F1", alpha=0.8, label="Banda ±1 punto Borg")
-    ax1.plot(x_line, x_line, color="#334155", ls="--", lw=1.1, label="Ideale (y = x)")
-    ax1.scatter(y[wf_mask], best_pred[wf_mask], s=42, color="#1B365D", alpha=0.82, edgecolors="white", lw=0.4, label="Warfighter")
-    ax1.scatter(y[pl_mask], best_pred[pl_mask], s=42, color="#D4882A", alpha=0.85, edgecolors="white", lw=0.4, marker="s", label="Pilot")
-    ax1.set_xlim(-0.4, 8.8)
-    ax1.set_ylim(-0.4, 8.8)
-    ax1.set_xlabel("Borg CR10 Reale", fontweight="bold")
-    ax1.set_ylabel("Borg CR10 Predetto (LOSO)", fontweight="bold")
+    xl = np.linspace(0, 9, 100)
+    ax1.fill_between(xl, np.clip(xl - 1, 0, 10), np.clip(xl + 1, 0, 10), color="#E6F4F1", alpha=0.8, label="Banda ±1 punto Borg")
+    ax1.plot(xl, xl, color="#334155", ls="--", lw=1.1, label="Ideale (y = x)")
+    ax1.scatter(y[wf_mask], p_rbf[wf_mask], s=42, color="#1B365D", alpha=0.84, edgecolors="white", lw=0.4, label="Warfighter")
+    ax1.scatter(y[pl_mask], p_rbf[pl_mask], s=42, color="#D4882A", alpha=0.86, edgecolors="white", lw=0.4, marker="s", label="Pilot")
+    ax1.set_xlim(-0.4, 8.8); ax1.set_ylim(-0.4, 8.8)
+    ax1.set_xlabel("Borg CR10 Reale", fontweight="bold"); ax1.set_ylabel("Borg CR10 Predetto (LOSO)", fontweight="bold")
     ax1.set_title(
-        f"{best_name}\nMAE={best_m['mae']:.2f} | RMSE={best_m['rmse']:.2f} | R²={best_m['r2']:.2f} | ρ={best_m['spearman']:.2f}",
+        f"{tag} — SVR RBF ({subtitle}, {len(feat_list)} feat)\n"
+        f"MAE={m_rbf['mae']:.2f} | RMSE={m_rbf['rmse']:.2f} | R²={m_rbf['r2']:.2f} | ρ={m_rbf['spearman']:.2f}",
         fontweight="bold", color="#1B365D"
     )
-    ax1.grid(ls="--", lw=0.4, alpha=0.5)
-    ax1.legend(loc="upper left", frameon=True, facecolor="white", fontsize=8.5)
-    ax1.spines["top"].set_visible(False)
-    ax1.spines["right"].set_visible(False)
+    ax1.grid(ls="--", lw=0.4, alpha=0.5); ax1.legend(loc="upper left", frameon=True, facecolor="white", fontsize=8.5)
+    ax1.spines["top"].set_visible(False); ax1.spines["right"].set_visible(False)
 
-    # Pannello 2: MAE per soggetto (Dummy vs SVR)
-    xs = np.arange(len(subj_results))
-    bw = 0.36
-    dum_vals = [r["mae_dummy"] for r in subj_results]
-    svr_vals = [r["mae_svr_tuned"] if m_tun["mae"] <= m_fix["mae"] else r["mae_svr_fixed"] for r in subj_results]
-    ax2.bar(xs - bw / 2, dum_vals, bw, color="#CBD5E1", label=f"Baseline Dummy (MAE={m_dum['mae']:.2f})")
-    ax2.bar(xs + bw / 2, svr_vals, bw, color="#1F7A6E", label=f"{best_name} (MAE={best_m['mae']:.2f})")
-    ax2.axhline(best_m["mae"], color="#1F7A6E", ls="--", lw=0.9, alpha=0.7)
-    ax2.set_xticks(xs)
-    ax2.set_xticklabels([r["subject"] for r in subj_results], fontweight="bold", rotation=35)
+    xs = np.arange(len(subj_rows)); bw = 0.36
+    ax2.bar(xs - bw / 2, [r["mae_dummy"] for r in subj_rows], bw, color="#CBD5E1", label=f"Dummy (MAE={m_dum['mae']:.2f})")
+    ax2.bar(xs + bw / 2, [r["mae_svr_rbf"] for r in subj_rows], bw, color=bar_color, label=f"{tag} SVR RBF (MAE={m_rbf['mae']:.2f})")
+    ax2.axhline(m_rbf["mae"], color=bar_color, ls="--", lw=0.9, alpha=0.7)
+    ax2.set_xticks(xs); ax2.set_xticklabels([r["subject"] for r in subj_rows], fontweight="bold", rotation=35)
     ax2.set_ylabel("MAE (punti Borg CR10)", fontweight="bold")
-    ax2.set_title("Errore MAE per soggetto (Leave-One-Subject-Out)", fontweight="bold", color="#1B365D")
-    ax2.grid(axis="y", ls="--", lw=0.4, alpha=0.5)
-    ax2.legend(loc="upper right", frameon=True, facecolor="white", fontsize=8.5)
-    ax2.spines["top"].set_visible(False)
-    ax2.spines["right"].set_visible(False)
+    ax2.set_title(f"{tag} — MAE per soggetto (LOSO)", fontweight="bold", color="#1B365D")
+    ax2.grid(axis="y", ls="--", lw=0.4, alpha=0.5); ax2.legend(loc="upper right", frameon=True, facecolor="white", fontsize=8.5)
+    ax2.spines["top"].set_visible(False); ax2.spines["right"].set_visible(False)
 
-    fig.suptitle(
-        "CAPSARII — Support Vector Machine (SVR) · Scenario A (HR + BR + ACC, solo feature base)",
-        fontsize=12.2, fontweight="bold", color="#1B365D", y=1.01
-    )
+    fig.suptitle(f"CAPSARII — Support Vector Machine (SVR) · {tag} ({subtitle})", fontsize=12.2, fontweight="bold", color="#1B365D", y=1.01)
     fig.tight_layout()
-    fig.savefig(OUT_DIR / "validazione_svm_scenario_a.png", dpi=150, bbox_inches="tight", facecolor="white")
+    fig.savefig(out_dir / f"validazione_svm_{tag.lower()}.png", dpi=150, bbox_inches="tight", facecolor="white")
     plt.close(fig)
-    print(f"Output salvati in: {OUT_DIR}")
+    return out_dir, m_rbf
+
+
+def main():
+    rows, y, groups, protocols = load_rows(DATASET_CSV)
+    X_m0 = build_X(rows, M0_FEATURES)
+    p_dum = run_loso(X_m0, y, groups, DummyRegressor(strategy="mean"))
+
+    specs = [
+        ("M0", "Feature Base", M0_FEATURES, "#D4882A"),
+        ("M1", "Extra Selezionate", M1_FEATURES, "#1F7A6E"),
+        ("M2", "Tutte le Extra", M2_FEATURES, "#7C5295"),
+    ]
+
+    print("CAPSARII | RIEPILOGO SVR RBF (LOSO — 110 righe, 16 soggetti)")
+    print(fmt_m("Baseline Dummy (media)", metrics_dict(y, p_dum)))
+    for tag, sub, flist, col in specs:
+        Xm = build_X(rows, flist)
+        p_rbf = run_loso(Xm, y, groups, SVR(kernel="rbf", C=1.0, epsilon=0.5, gamma="scale"))
+        out_dir, m_rbf = save_model_bundle(tag, sub, flist, rows, y, groups, protocols, p_dum, p_rbf, col)
+        print(fmt_m(f"{tag} — SVR RBF ({len(flist)} feat)", m_rbf))
+        print(f"    -> salvato in {out_dir}")
 
 
 if __name__ == "__main__":

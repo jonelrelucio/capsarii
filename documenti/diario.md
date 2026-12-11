@@ -97,26 +97,57 @@ python python\src\costruisci_dataset_borg.py
 
 ---
 
-## 11 dicembre 2026 · 22:55 – 01:00 (12 dicembre)
+## 11 dicembre 2026 · 22:55 (12 dicembre)
 
-### Primo modello ML: Support Vector Machine (`python/modelli/support_vector_machine.py`)
-Creata la cartella `python/modelli/` con il primo modello predittivo (**SVR — Support Vector Regression**) sullo **Scenario A (`HR + BR + ACC`, solo le 8 feature base senza extra feature)**:
-- **Dataset:** 110 finestre complete su **16 soggetti** (10 Warfighter, 6 Pilot), zero colonne COSMED.
-- **8 feature usate:** `hr_best_mean_bpm`, `hr_best_slope_bpm_min`, `rmssd_ms`, `br_mean_rpm`, `br_slope_rpm_min`, `acc_std_mean`, `minute_nominal`, `protocol_num`.
+### Primo modello ML (`M0`): Support Vector Machine (`python/modelli/support_vector_machine.py`)
+Creata la cartella `python/modelli/` con il primo modello predittivo (**`M0` — SVM in versione regressione con kernel RBF, chiamata `SVR`** *Support Vector Regression*, perché prevede un numero continuo da 0 a 10 invece di una classe):
+- **Dataset:** 110 finestre complete (`HR + BR + ACC`) su **16 soggetti** (10 Warfighter, 6 Pilot), zero colonne COSMED.
+- **Feature `M0` (8):** `hr_best_mean_bpm`, `hr_best_slope_bpm_min`, `rmssd_ms`, `br_mean_rpm`, `br_slope_rpm_min`, `acc_std_mean`, `minute_nominal`, `protocol_num`.
+- **Cos'è la Baseline Dummy:** è un modello "di controllo" che **ignora completamente i sensori** e prevede sempre la media dei voti Borg del training; serve come soglia minima per verificare se l'SVR sta imparando davvero qualcosa di utile.
 - **Validazione rigorosa:** **Leave-One-Subject-Out (LOSO)** — ogni soggetto viene testato sempre da zero senza mai comparire nel training né nello scaling.
 
-### Risultati principali (LOSO)
+### Risultati `M0` (LOSO)
 - **Baseline Dummy (media):** `MAE = 1,31` · `RMSE = 1,76` · `R² = -0,10`
-- **SVR RBF fisso (`C=1`, migliore):** **`MAE = 1,16`** · **`RMSE = 1,49`** · **`R² = +0,22`** · **`Spearman = +0,54`**
-  - Su **Pilot:** `MAE = 1,04` (`R² = +0,28`, `Spearman = +0,58`)
-  - Su **Warfighter:** `MAE = 1,24` (`Spearman = +0,32`)
-- **SVR Nested-CV (tuned):** `MAE = 1,33` (con 16 soggetti il tuning aggressivo va in leggero overfitting rispetto al modello fisso semplice).
-- **Osservazione chiave:** il modello segue bene la fascia Borg `1–4`, ma tende a sottostimare i voti alti (`6–8`, es. `S12` e `S20`) perché nello Scenario A l'83% dei dati è tra `0` e `4` e mancano ancora le feature relative al soggetto (`%HRmax`, `ΔHR`, `ΔBR`, fatica cumulativa).
-- **Fattibilità Embedded:** un SVR con 8 feature occupa solo **~2–3 KB di Flash** (o ~36 byte se lineare), si esporta in poche righe di C puro e gira in **< 1 ms** su microcontrollore.
+- **`M0` — SVR RBF Base (8 feat):** **`MAE = 1,16`** · **`RMSE = 1,49`** · **`R² = +0,22`** · **`Spearman = +0,54`**
+  - Su **Pilot:** `MAE = 1,04` (`R² = +0,28`, `Spearman = +0,58`) · Su **Warfighter:** `MAE = 1,24` (`Spearman = +0,32`)
+- **Fattibilità Embedded:** un SVR RBF con 8 feature occupa solo **~2–3 KB di Flash**, si esporta in poche righe di C puro e gira in **< 1 ms** su microcontrollore.
+
+---
+
+## 12 dicembre 2026 · Extra feature wearable e confronto `M0` / `M1` / `M2`
+
+### Cosa è stato fatto
+1. **Audit sui dati prima di estrarre le nuove feature:**
+   - Rilevato e corretto in memoria (senza alterare l'Excel originale) uno scambio peso/altezza su **`S18`** in `Participants.xlsx` (`182 kg / 79 cm` → `79 kg / 182 cm`).
+   - Verificata la temperatura cutanea su tutti i 24 file Equivital: applicato filtro di sicurezza `28–42 °C` per escludere i campioni a temperatura ambiente prima dell'indossamento.
+   - Evitato `delta_hr` da `W1` (che mancherebbe sui soggetti con `W1` sporca), usando invece `%HRmax` (`HR / (220 − età)`) e medie cumulative causali (solo finestre `≤ W`).
+2. **Aggiornato `python/src/costruisci_dataset_borg.py`** e rigenerato `dataset_borg_wearable.csv` (le 110 finestre verdi restano identiche).
+3. **Aggiornato `python/modelli/support_vector_machine.py`** per confrontare in LOSO **`M0`**, **`M1`** e **`M2`** sulle stesse 110 righe / 16 soggetti.
+
+### Differenza tra i 3 modelli e feature utilizzate
+Tutti e tre usano la stessa SVM di regressione (`SVR`) sugli stessi 16 soggetti (110 finestre); cambia **solo quali feature ricevono in ingresso**:
+- **`M0` — Base (8 feature):** guarda solo i segnali isolati della singola finestra da 3 minuti (senza memoria dello sforzo precedente né dati della persona):
+  `hr_best_mean_bpm`, `hr_best_slope_bpm_min`, `rmssd_ms`, `br_mean_rpm`, `br_slope_rpm_min`, `acc_std_mean`, `minute_nominal`, `protocol_num`.
+- **`M1` — Extra Selezionate (8 feature — il migliore):** mantiene lo stesso numero di feature (`8`), ma toglie le 5 più rumorose/deboli (`rmssd_ms`, le `slope` su 3 min, `hr` grezzo, `protocol_num`) e le sostituisce con **normalizzazione sulla persona** (`%HRmax`, sesso) e **memoria dello sforzo accumulato** (battito cumulativo, aumento respiro da `W1`, carico cuore × respiro):
+  `hr_pct_max`, `hr_cum_mean_bpm`, `br_mean_rpm`, `delta_br_from_w1`, `cardio_resp_load`, `acc_std_mean`, `minute_nominal`, `sex_num`.
+- **`M2` — Tutte le Extra (18 feature — test di ablazione):** mette insieme tutte le 8 feature di `M0` + tutte le 10 nuove colonne (inclusi `bmi` e temperatura cutanea), per verificare se aggiungere tutte le colonne possibili aiuta oppure crea overfitting su 110 righe:
+  tutte le 8 di `M0` + `sex_num`, `bmi`, `hr_pct_max`, `hr_cum_mean_bpm`, `br_cum_mean_rpm`, `delta_br_from_w1`, `cardio_resp_load`, `acc_cum_mean`, `skin_temp_mean_c`, `delta_skin_temp_c`.
+
+### Risultati del confronto `M0` / `M1` / `M2` (LOSO)
+- **Baseline Dummy (media):** `MAE = 1,31` · `RMSE = 1,76` · `R² = -0,10`
+- **`M0` — SVR RBF Base (8 feat):** `MAE = 1,16` · `RMSE = 1,49` · `R² = +0,22` · `Spearman = +0,54`
+- **`M1` — SVR RBF Extra Selezionate (8 feat, migliore):** **`MAE = 1,09`** · **`RMSE = 1,41`** · **`R² = +0,30`** · **`Spearman = +0,66`**
+  - Su **Pilot (6 sogg.):** `MAE = 1,03` · `R² = +0,30` · `Spearman = +0,65`
+  - Su **Warfighter (10 sogg.):** `MAE = 1,13` · `R² = +0,13` · `Spearman = +0,54`
+- **`M2` — SVR RBF Tutte le Extra (18 feat):** `MAE = 1,24` · `RMSE = 1,56` · `R² = +0,14` · `Spearman = +0,49` *(troppe colonne ridondanti su 110 righe e temperatura cutanea molto variabile tra soggetti peggiorano il modello)*.
+- **Feature più correlate alla Borg CR10:** `delta_br_from_w1` (`r = +0,61`) e `hr_cum_mean_bpm` (`r = +0,59`).
+- **Limite residuo:** il modello segue bene la fascia Borg `1–4`, ma sottostima ancora i voti alti (`6–8`, es. `S12` e `S20`) perché l'83% delle righe è tra `0` e `4`.
 
 ### Output prodotti & come eseguirlo
 - `python/modelli/support_vector_machine.py`
-- `python/results/modelli/svm_scenario_a/` (`report_svm_scenario_a.txt`, `predizioni_loso.csv`, `risultati_per_soggetto.csv`, `validazione_svm_scenario_a.png`)
+- `python/results/modelli/svm_m0/` (`report_svm_m0.txt`, `validazione_svm_m0.png`, CSV)
+- `python/results/modelli/svm_m1/` (`report_svm_m1.txt`, `validazione_svm_m1.png`, CSV)
+- `python/results/modelli/svm_m2/` (`report_svm_m2.txt`, `validazione_svm_m2.png`, CSV)
 
 ```powershell
 python python\modelli\support_vector_machine.py

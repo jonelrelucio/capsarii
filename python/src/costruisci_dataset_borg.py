@@ -17,8 +17,10 @@ Uso:
 import argparse
 import csv
 import math
+import os
 import zipfile
 import xml.etree.ElementTree as ET
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 import numpy as np
@@ -30,8 +32,10 @@ from matplotlib.colors import BoundaryNorm, ListedColormap
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 WORKSPACE_ROOT = PROJECT_ROOT.parent
 CONFIG_DIR = PROJECT_ROOT / "config"
+DATA_DIR = PROJECT_ROOT / "data"
 RESULTS_DIR = PROJECT_ROOT / "results"
 BORG_XLSX = WORKSPACE_ROOT / "materiale" / "Dati" / "Borg.xlsx"
+PARTICIPANTS_XLSX = WORKSPACE_ROOT / "materiale" / "Participants.xlsx"
 
 # Soggetti in cui la validazione Polar H10 ha mostrato artefatti lenti residui sull'ECG:
 # per questi soggetti l'HR ricostruito non va promosso automaticamente come hr_best.
@@ -77,6 +81,176 @@ def load_partecipanti():
             if sid:
                 cfg[sid] = r
     return cfg
+
+
+def load_demographics_xlsx(path):
+    """Legge sesso, eta', peso e altezza da materiale/Participants.xlsx.
+    Corregge in memoria lo scambio noto peso/altezza di S18 (182/79 -> 79/182)
+    senza alterare il file Excel originale.
+    """
+    NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+    demo = {}
+    with zipfile.ZipFile(path) as z:
+        ss = []
+        if "xl/sharedStrings.xml" in z.namelist():
+            with z.open("xl/sharedStrings.xml") as f:
+                for _, el in ET.iterparse(f, events=("end",)):
+                    if el.tag == NS + "si":
+                        ss.append("".join(el.itertext()))
+                        el.clear()
+        with z.open("xl/worksheets/sheet1.xml") as f:
+            r_idx = 0
+            for _, el in ET.iterparse(f, events=("end",)):
+                if el.tag != NS + "row":
+                    continue
+                vals = {}
+                for c in el:
+                    col = "".join(ch for ch in c.attrib.get("r", "") if ch.isalpha())
+                    v = c.find(NS + "v")
+                    if v is not None and v.text is not None:
+                        vals[col] = ss[int(v.text)] if c.attrib.get("t") == "s" else v.text
+                el.clear()
+                if r_idx > 0:
+                    sid = str(vals.get("A", "")).strip().upper()
+                    if sid.startswith("S"):
+                        sex = str(vals.get("B", "")).strip().upper()
+                        age = float(str(vals.get("C", "")).replace(",", "."))
+                        weight = float(str(vals.get("D", "")).replace(",", "."))
+                        height = float(str(vals.get("E", "")).replace(",", "."))
+                        # Protezione contro inversione peso/altezza (caso S18: 182 kg, 79 cm)
+                        if weight > 130.0 and height < 120.0:
+                            weight, height = height, weight
+                        bmi = weight / ((height / 100.0) ** 2)
+                        demo[sid] = {
+                            "sex_num": 1 if sex == "F" else 0,
+                            "age": age,
+                            "weight_kg": weight,
+                            "height_cm": height,
+                            "bmi": bmi,
+                        }
+                r_idx += 1
+    return demo
+
+
+def load_skin_temp_subject(subj, t_min, t_max):
+    """Estrae la temperatura cutanea (28-42 C) dal file Equivital grezzo nell'intervallo esercizio."""
+    sdir = DATA_DIR / subj
+    eq_file = next((sdir / f"{subj}(1){ext}" for ext in (".csv", ".xlsx", ".xlsm") if (sdir / f"{subj}(1){ext}").is_file()), None)
+    if eq_file is None:
+        return subj, np.array([]), np.array([])
+
+    t_list, temp_list = [], []
+    prev_clk = None
+    day_shift = 0.0
+
+    if eq_file.suffix.lower() == ".csv":
+        with eq_file.open("r", encoding="utf-8-sig", newline="") as f:
+            sample = f.readline()
+            delim = "\t" if "\t" in sample else (";" if sample.count(";") > sample.count(",") else ",")
+            f.seek(0)
+            reader = csv.reader(f, delimiter=delim)
+            hdr = [str(v).strip().lower() for v in next(reader)]
+            ti = hdr.index("time (hh:mm:ss.000)")
+            tsi = next((i for i, h in enumerate(hdr) if "skin temperature" in h), None)
+            if tsi is None:
+                return subj, np.array([]), np.array([])
+            max_i = max(ti, tsi)
+            for row in reader:
+                if len(row) <= max_i:
+                    continue
+                raw_temp = row[tsi].strip()
+                if not raw_temp:
+                    continue
+                clk = parse_hms(row[ti])
+                if not math.isfinite(clk):
+                    continue
+                if prev_clk is not None and clk < prev_clk - 43200.0:
+                    day_shift += 86400.0
+                prev_clk = clk
+                t = clk + day_shift
+                if t < t_min:
+                    continue
+                if t > t_max + 30.0:
+                    break
+                if t > t_max:
+                    continue
+                try:
+                    tv = float(raw_temp.replace(",", "."))
+                    if 28.0 <= tv <= 42.0:
+                        t_list.append(t)
+                        temp_list.append(tv)
+                except ValueError:
+                    pass
+    else:
+        NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+        with zipfile.ZipFile(eq_file) as z:
+            ss = []
+            if "xl/sharedStrings.xml" in z.namelist():
+                with z.open("xl/sharedStrings.xml") as f:
+                    for _, el in ET.iterparse(f, events=("end",)):
+                        if el.tag == NS + "si":
+                            ss.append("".join(el.itertext()))
+                            el.clear()
+            sheets = sorted(
+                (n for n in z.namelist() if n.startswith("xl/worksheets/sheet") and n.endswith(".xml")),
+                key=lambda s: int("".join(ch for ch in s if ch.isdigit()) or "0")
+            )
+            for sname in sheets:
+                col_t = col_st = None
+                with z.open(sname) as f:
+                    for _, el in ET.iterparse(f, events=("end",)):
+                        if el.tag != NS + "row":
+                            continue
+                        if col_t is None:
+                            for c in el:
+                                col = "".join(ch for ch in c.attrib.get("r", "") if ch.isalpha())
+                                v = c.find(NS + "v")
+                                if v is not None and v.text is not None:
+                                    txt = (ss[int(v.text)] if c.attrib.get("t") == "s" else v.text).strip().lower()
+                                    if txt == "time (hh:mm:ss.000)":
+                                        col_t = col
+                                    elif "skin temperature" in txt:
+                                        col_st = col
+                            el.clear()
+                            continue
+                        if col_st is None:
+                            el.clear()
+                            continue
+                        vt = vst = None
+                        for c in el:
+                            col = "".join(ch for ch in c.attrib.get("r", "") if ch.isalpha())
+                            if col != col_t and col != col_st:
+                                continue
+                            v = c.find(NS + "v")
+                            if v is None or v.text is None:
+                                continue
+                            if col == col_t:
+                                vt = ss[int(v.text)] if c.attrib.get("t") == "s" else v.text
+                            elif col == col_st:
+                                vst = v.text
+                        el.clear()
+                        if vt is None or vst is None:
+                            continue
+                        try:
+                            clk = (float(vt) % 1.0) * 86400.0
+                        except ValueError:
+                            clk = parse_hms(str(vt))
+                        if not math.isfinite(clk):
+                            continue
+                        if prev_clk is not None and clk < prev_clk - 43200.0:
+                            day_shift += 86400.0
+                        prev_clk = clk
+                        t = clk + day_shift
+                        if t < t_min or t > t_max:
+                            continue
+                        try:
+                            tv = float(vst)
+                            if 28.0 <= tv <= 42.0:
+                                t_list.append(t)
+                                temp_list.append(tv)
+                        except ValueError:
+                            pass
+    return subj, np.array(t_list, dtype=np.float64), np.array(temp_list, dtype=np.float64)
 
 
 def load_borg_xlsx(path):
@@ -350,6 +524,7 @@ def main():
 
     cfg = load_partecipanti()
     borg_all = load_borg_xlsx(BORG_XLSX)
+    demo_all = load_demographics_xlsx(PARTICIPANTS_XLSX)
 
     subjects = sorted(
         (p.name for p in RESULTS_DIR.iterdir()
@@ -358,22 +533,55 @@ def main():
         key=lambda s: int(s[1:])
     )
 
+    # Pre-calcola le finestre attive per estrarre in parallelo la temperatura cutanea
+    win_by_subj = {}
+    for subj in subjects:
+        crow = cfg.get(subj, {})
+        protocol = (crow.get("protocol") or "Warfighter").strip()
+        win_by_subj[subj] = build_active_windows(subj, protocol, crow)
+
+    skin_temp_map = {}
+    with ProcessPoolExecutor(max_workers=min(6, os.cpu_count() or 4)) as ex:
+        futs = {}
+        for subj in subjects:
+            ws = win_by_subj[subj]
+            if ws:
+                futs[ex.submit(load_skin_temp_subject, subj, ws[0]["start_s"] - 5.0, ws[-1]["end_s"] + 5.0)] = subj
+        for fut in as_completed(futs):
+            s, t_st, v_st = fut.result()
+            skin_temp_map[s] = (t_st, v_st)
+
     dataset_rows = []
     subj_stats = []
 
     for subj in subjects:
         crow = cfg.get(subj, {})
         protocol = (crow.get("protocol") or "Warfighter").strip()
-        windows = build_active_windows(subj, protocol, crow)
+        windows = win_by_subj[subj]
         borg_s = borg_all.get(subj, {})
+        dm = demo_all.get(subj, {})
+        age = dm.get("age", math.nan)
+        hr_max_est = (220.0 - age) if math.isfinite(age) else math.nan
+        sex_num = dm.get("sex_num", "")
+        bmi = dm.get("bmi", math.nan)
 
         t_hb, hr_v, hr_ok, br_v, br_ok = load_hr_br_5s(subj)
         t_r5, h_r5, t_ib, ibi_v = load_hr_rec(subj)
         t_ac, ac_m, ac_s = load_acc_1s(subj)
+        t_st, v_st = skin_temp_map.get(subj, (np.array([]), np.array([])))
 
         n_ml_full = 0
         n_ml_br = 0
         n_with_borg = 0
+
+        # Stato causale (solo finestre <= corrente, zero leakage dal futuro)
+        hr_hist = []
+        br_hist = []
+        acc_hist = []
+        br_w1 = math.nan
+        temp_w1 = math.nan
+        prev_hr = math.nan
+        prev_br = math.nan
 
         for w in windows:
             ws, we, dur = w["start_s"], w["end_s"], w["duration_s"]
@@ -435,6 +643,44 @@ def main():
             else:
                 acc_m_avg = acc_s_mean = acc_s_med = acc_s_iqr = math.nan
 
+            # Temperatura cutanea (28-42 C)
+            skin_temp_mean = math.nan
+            skin_temp_cov = 0.0
+            if len(t_st) > 0:
+                mst = (t_st >= ws) & (t_st < we)
+                n_st = int(np.sum(mst))
+                skin_temp_cov = min(100.0, 100.0 * n_st / max(1.0, round(dur / 5.0)))
+                if n_st >= 3:
+                    skin_temp_mean = float(np.mean(v_st[mst]))
+            if w["window_active"] == 1 and math.isfinite(skin_temp_mean):
+                temp_w1 = skin_temp_mean
+            delta_skin_temp = (skin_temp_mean - temp_w1) if (math.isfinite(skin_temp_mean) and math.isfinite(temp_w1)) else math.nan
+
+            # Extra feature fisiologiche e cumulative (strettamente causali: solo finestre <= W)
+            hr_is_valid_w = (hb_cov >= 80.0) and (hb_src in ("ORIG", "REC_ECG")) and math.isfinite(hb_m)
+            br_is_valid_w = (br_cov >= 80.0) and math.isfinite(br_m)
+
+            if hr_is_valid_w:
+                hr_hist.append(hb_m)
+            if br_is_valid_w:
+                br_hist.append(br_m)
+                if w["window_active"] == 1:
+                    br_w1 = br_m
+            if math.isfinite(acc_s_mean):
+                acc_hist.append(acc_s_mean)
+
+            hr_pct_max = (100.0 * hb_m / hr_max_est) if (hr_is_valid_w and math.isfinite(hr_max_est)) else math.nan
+            hr_cum_mean = float(np.mean(hr_hist)) if (hr_is_valid_w and hr_hist) else math.nan
+            br_cum_mean = float(np.mean(br_hist)) if (br_is_valid_w and br_hist) else math.nan
+            acc_cum_mean = float(np.mean(acc_hist)) if acc_hist else math.nan
+            delta_br_w1 = (br_m - br_w1) if (br_is_valid_w and math.isfinite(br_w1)) else math.nan
+            hr_diff_prev = (hb_m - prev_hr) if (hr_is_valid_w and math.isfinite(prev_hr)) else math.nan
+            br_diff_prev = (br_m - prev_br) if (br_is_valid_w and math.isfinite(prev_br)) else math.nan
+            cardio_resp_load = (hr_pct_max * br_m / 100.0) if (math.isfinite(hr_pct_max) and br_is_valid_w) else math.nan
+
+            prev_hr = hb_m if hr_is_valid_w else math.nan
+            prev_br = br_m if br_is_valid_w else math.nan
+
             ml_full = has_borg and (hb_cov >= 80.0) and (br_cov >= 80.0) and (acc_cov >= 80.0) and (hb_src in ("ORIG", "REC_ECG"))
             ml_br = has_borg and (br_cov >= 80.0) and (acc_cov >= 80.0)
             if ml_full:
@@ -453,12 +699,18 @@ def main():
                 "stroop_pause_excluded": w["stroop_excluded"],
                 "flag_constant_zero_borg": (subj == "S54"),
                 "borg_cr10": borg_val if has_borg else "",
+                "age": r2(age),
+                "sex_num": sex_num,
+                "bmi": r2(bmi),
                 "hr_best_source": hb_src,
                 "hr_best_cov_pct": r2(hb_cov),
                 "hr_best_mean_bpm": r2(hb_m),
                 "hr_best_median_bpm": r2(hb_med),
                 "hr_best_std_bpm": r2(hb_sd),
                 "hr_best_slope_bpm_min": r2(hb_sl),
+                "hr_pct_max": r2(hr_pct_max),
+                "hr_cum_mean_bpm": r2(hr_cum_mean),
+                "hr_diff_prev_bpm": r2(hr_diff_prev),
                 "hr_orig_cov_pct": r2(ho_cov),
                 "hr_rec_cov_pct": r2(hr_cov),
                 "rmssd_ms": r2(rmssd),
@@ -467,11 +719,19 @@ def main():
                 "br_median_rpm": r2(br_med),
                 "br_std_rpm": r2(br_sd),
                 "br_slope_rpm_min": r2(br_sl),
+                "br_cum_mean_rpm": r2(br_cum_mean),
+                "delta_br_from_w1": r2(delta_br_w1),
+                "br_diff_prev_rpm": r2(br_diff_prev),
+                "cardio_resp_load": r2(cardio_resp_load),
                 "acc_cov_pct": r2(acc_cov),
                 "acc_mean_avg": r2(acc_m_avg),
                 "acc_std_mean": r2(acc_s_mean),
                 "acc_std_median": r2(acc_s_med),
                 "acc_std_iqr": r2(acc_s_iqr),
+                "acc_cum_mean": r2(acc_cum_mean),
+                "skin_temp_cov_pct": r2(skin_temp_cov),
+                "skin_temp_mean_c": r2(skin_temp_mean),
+                "delta_skin_temp_c": r2(delta_skin_temp),
                 "ml_ready_hr_br_acc": ml_full,
                 "ml_ready_br_acc": ml_br,
             })
