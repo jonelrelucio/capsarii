@@ -1,0 +1,34 @@
+CAPSARII | SUPPORT VECTOR MACHINE (SVR) — SCENARIO A (SENZA EXTRA FEATURE)
+Dataset: dataset_borg_wearable.csv | Righe: 110 | Soggetti: 16 (Warfighter: 67, Pilot: 43)
+Feature (8): hr_best_mean_bpm, hr_best_slope_bpm_min, rmssd_ms, br_mean_rpm, br_slope_rpm_min, acc_std_mean, minute_nominal, protocol_num
+Validazione: Leave-One-Subject-Out (LOSO) con scaling/imputazione e GridSearch interni al training fold.
+
+--- Confronto Globale (LOSO) ---
+  Baseline Dummy (media)   | MAE=1.307 | RMSE=1.764 | R2=-0.095 | Spearman=-0.704 | Pearson=-0.787
+  SVR RBF fisso (C=1)      | MAE=1.157 | RMSE=1.491 | R2=+0.218 | Spearman=+0.536 | Pearson=+0.470
+  SVR Nested-CV (tuned)    | MAE=1.330 | RMSE=1.658 | R2=+0.033 | Spearman=+0.426 | Pearson=+0.340
+
+--- Dettaglio per Protocollo ---
+  SVR fisso — Warfighter   | MAE=1.235 | RMSE=1.578 | R2=-0.004 | Spearman=+0.322 | Pearson=+0.240
+  SVR fisso — Pilot        | MAE=1.037 | RMSE=1.343 | R2=+0.282 | Spearman=+0.581 | Pearson=+0.543
+  SVR tuned — Warfighter   | MAE=1.350 | RMSE=1.684 | R2=-0.143 | Spearman=+0.270 | Pearson=+0.158
+  SVR tuned — Pilot        | MAE=1.299 | RMSE=1.617 | R2=-0.040 | Spearman=+0.442 | Pearson=+0.358
+
+--- Errore MAE per singolo soggetto (LOSO) ---
+  ID   Prot         N BorgM  Dummy SVR_fix SVR_tun
+  S03  Warfighter  10  2.50   0.67    1.36    1.63
+  S05  Warfighter  10  2.70   0.79    0.41    0.61
+  S06  Warfighter  10  3.00   0.12    0.81    0.95
+  S08  Warfighter   2  4.00   0.91    0.56    0.82
+  S12  Warfighter   6  6.50   3.59    2.97    3.11
+  S17  Warfighter  10  2.80   1.06    0.77    0.80
+  S18  Warfighter   1  3.00   0.11    0.91    0.85
+  S19  Warfighter   8  3.00   0.12    0.84    0.74
+  S20  Warfighter   7  5.86   2.94    2.40    2.39
+  S21  Warfighter   3  5.00   1.94    1.92    2.25
+  S51  Pilot        5  4.40   1.39    1.50    1.66
+  S52  Pilot       10  1.30   1.99    1.53    1.95
+  S53  Pilot       10  1.70   1.70    1.04    1.01
+  S55  Pilot        8  2.88   1.66    0.91    1.44
+  S56  Pilot        3  2.33   0.80    0.25    0.67
+  S57  Pilot        7  2.86   1.02    0.49    0.63

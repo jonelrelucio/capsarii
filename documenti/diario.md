@@ -94,3 +94,30 @@ Prende gli output già pronti della pipeline, del QC e della ricostruzione ECG �
 ```powershell
 python python\src\costruisci_dataset_borg.py
 ```
+
+---
+
+## 11 dicembre 2026 · 22:55 – 01:00 (12 dicembre)
+
+### Primo modello ML: Support Vector Machine (`python/modelli/support_vector_machine.py`)
+Creata la cartella `python/modelli/` con il primo modello predittivo (**SVR — Support Vector Regression**) sullo **Scenario A (`HR + BR + ACC`, solo le 8 feature base senza extra feature)**:
+- **Dataset:** 110 finestre complete su **16 soggetti** (10 Warfighter, 6 Pilot), zero colonne COSMED.
+- **8 feature usate:** `hr_best_mean_bpm`, `hr_best_slope_bpm_min`, `rmssd_ms`, `br_mean_rpm`, `br_slope_rpm_min`, `acc_std_mean`, `minute_nominal`, `protocol_num`.
+- **Validazione rigorosa:** **Leave-One-Subject-Out (LOSO)** — ogni soggetto viene testato sempre da zero senza mai comparire nel training né nello scaling.
+
+### Risultati principali (LOSO)
+- **Baseline Dummy (media):** `MAE = 1,31` · `RMSE = 1,76` · `R² = -0,10`
+- **SVR RBF fisso (`C=1`, migliore):** **`MAE = 1,16`** · **`RMSE = 1,49`** · **`R² = +0,22`** · **`Spearman = +0,54`**
+  - Su **Pilot:** `MAE = 1,04` (`R² = +0,28`, `Spearman = +0,58`)
+  - Su **Warfighter:** `MAE = 1,24` (`Spearman = +0,32`)
+- **SVR Nested-CV (tuned):** `MAE = 1,33` (con 16 soggetti il tuning aggressivo va in leggero overfitting rispetto al modello fisso semplice).
+- **Osservazione chiave:** il modello segue bene la fascia Borg `1–4`, ma tende a sottostimare i voti alti (`6–8`, es. `S12` e `S20`) perché nello Scenario A l'83% dei dati è tra `0` e `4` e mancano ancora le feature relative al soggetto (`%HRmax`, `ΔHR`, `ΔBR`, fatica cumulativa).
+- **Fattibilità Embedded:** un SVR con 8 feature occupa solo **~2–3 KB di Flash** (o ~36 byte se lineare), si esporta in poche righe di C puro e gira in **< 1 ms** su microcontrollore.
+
+### Output prodotti & come eseguirlo
+- `python/modelli/support_vector_machine.py`
+- `python/results/modelli/svm_scenario_a/` (`report_svm_scenario_a.txt`, `predizioni_loso.csv`, `risultati_per_soggetto.csv`, `validazione_svm_scenario_a.png`)
+
+```powershell
+python python\modelli\support_vector_machine.py
+```
