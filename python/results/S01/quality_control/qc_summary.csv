@@ -1,0 +1,7 @@
+device,signal,n_observed,n_valid,n_suspect,n_invalid,valid_pct_of_observed
+Equivital,hr,956,27,871,58,2.82
+Equivital,br,956,879,30,47,91.95
+COSMED,vo2,1312,1308,4,0,99.7
+COSMED,vco2,1312,1307,5,0,99.62
+COSMED,ve,1312,1308,4,0,99.7
+Equivital,acc_1s,4788,4788,0,0,100.0

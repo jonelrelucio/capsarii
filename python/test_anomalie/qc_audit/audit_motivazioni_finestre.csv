@@ -1,0 +1,11 @@
+subject,window,start,end,hr_n_reason_above_reference,hr_n_reason_below_reference,hr_n_reason_above_exercise_reference,hr_n_reason_low_hr_confidence,hr_n_reason_low_br_confidence,hr_n_reason_ecg_saturation,hr_n_reason_missing_or_non_numeric,hr_n_reason_non_positive,hr_n_reason_abrupt_change_review,hr_n_reason_isolated_spike_review,br_n_reason_above_reference,br_n_reason_below_reference,br_n_reason_above_exercise_reference,br_n_reason_low_hr_confidence,br_n_reason_low_br_confidence,br_n_reason_ecg_saturation,br_n_reason_missing_or_non_numeric,br_n_reason_non_positive,br_n_reason_abrupt_change_review,br_n_reason_isolated_spike_review
+S51,1,19:54:01.000,19:57:01.000,0,0,0,0,0,0,0,0,0,0,0,0,13,0,0,0,0,0,0,0
+S51,2,19:57:01.000,20:00:01.000,0,0,0,0,0,0,0,0,0,0,0,0,24,0,0,0,0,0,0,0
+S51,3,20:00:01.000,20:03:01.000,0,0,0,0,0,0,0,0,0,0,0,0,35,0,0,0,0,0,0,0
+S51,4,20:03:01.000,20:06:01.000,0,0,0,0,0,0,0,0,0,0,0,0,27,0,0,0,0,0,0,0
+S51,5,20:06:01.000,20:09:01.000,0,0,0,0,0,0,0,0,0,0,0,0,22,0,0,0,0,0,0,0
+S51,6,20:09:01.000,20:12:01.000,0,0,0,0,0,0,0,0,0,0,0,0,8,0,0,0,0,0,0,0
+S51,7,20:12:01.000,20:15:01.000,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+S51,8,20:15:01.000,20:18:01.000,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+S51,9,20:18:01.000,20:21:01.000,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+S51,10,20:21:01.000,20:24:01.000,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0

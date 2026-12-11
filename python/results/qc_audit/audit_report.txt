@@ -1,0 +1,22 @@
+CAPSARII | AUDIT QC ESPLORATIVO
+NON certifica la sincronizzazione e NON approva finestre per Borg/ML.
+Le coperture valide sono stime derivate dal QC e dalla cadenza osservata.
+CANDIDATE significa soltanto che il segnale supera le soglie esplorative scelte.
+Le finestre esplorative NON hanno una fine esercizio validata.
+Finestre QC confrontate con quelle della pipeline; labeling Borg non valutato.
+Le lacune COSMED sono un vincolo per analisi COSMED, non automaticamente per Equivital.
+COSMED PARZIALE: revisione temporale anche se la copertura stimata supera la soglia; ASSENTE: NO_DATA salvo conflitti.
+Le ragioni QC possono sovrapporsi e non vanno sommate come categorie esclusive.
+Soglie esplorative: valid coverage >= 80%, acc >= 80%, minimo 5 campioni osservati.
+
+Soggetti con QC: 24
+Finestre totali: 237
+Finestre esplorative: 0
+Candidati HR+BR+ACC (SOLO screening): 110
+Candidati BR+ACC senza HR (SOLO screening): 107
+Finestre approvate per Borg: 0 (non valutate da questo script)
+Avvisi: 0
+
+Audit motivazioni HR/BR richiesto: False.
+Per audit delle motivazioni usare --include-reasons solo dopo aver rigenerato i CSV QC dettagliati.
+Non modificare dati originali, non applicare offset e non interpretare CANDIDATE come approvazione.

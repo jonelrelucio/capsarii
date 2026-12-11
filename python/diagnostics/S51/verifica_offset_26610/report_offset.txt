@@ -1,0 +1,23 @@
+DIAGNOSTICA ESPLORATIVA — nessuna correzione applicata
+      timestamp    t_s    phase        file
+0 days 12:27:05    7.0     REST S51(2).xlsx
+0 days 12:27:30   32.0   WARMUP S51(2).xlsx
+0 days 12:30:31  213.0 EXERCISE S51(2).xlsx
+0 days 12:39:29  751.0     REST S51(2).xlsx
+0 days 12:40:44  826.0 EXERCISE S51(2).xlsx
+0 days 12:52:44 1546.0     REST S51(2).xlsx
+0 days 12:53:59 1621.0 EXERCISE S51(2).xlsx
+0 days 13:02:59 2161.0 RECOVERY S51(2).xlsx
+Massimi individuali:
+signal interval  offset_s  n_pairs         r       mae
+    hr   second     26610       97  0.943786  3.247423
+    hr      all     26610      252  0.842220 15.706349
+    br   second     26610       96  0.344802 10.732812
+    hr    first     26610       97  0.056383 24.335052
+    br      all     26610      191  0.035999  9.348665
+    br    first     26610       37 -0.285127  7.881216
+Ipotesi congiunta (pesi uguali): 26610 s
+signal interval  offset_s  n_pairs        r       mae
+    hr      all     26610      252 0.842220 15.706349
+    br      all     26610      191 0.035999  9.348665
+Numero coppie variabile; correlazione non certifica orologi. Verificare pause e transizioni.

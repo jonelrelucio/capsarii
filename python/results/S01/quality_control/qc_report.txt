@@ -1,0 +1,27 @@
+CAPSARII - QUALITY CONTROL - S01
+SCREENING ESPLORATIVO: non costituisce validazione clinica.
+Nessuna interpolazione, correzione dei dati o offset automatico.
+HR: 0/mancante INVALID; <60 o >220 bpm SUSPECT.
+BR: 0/mancante INVALID; >50 rpm SUSPECT.
+Confidenza bassa/ECG saturation: SUSPECT; soglie di salto configurabili.
+COSMED: non positivo/mancante INVALID; unita originali non verificate.
+ACC: assi finiti aggregati a 1s; non ancora QC di saturazione (unità/limiti ignoti).
+Percentuali: frazione dei campioni osservati, NON copertura rispetto ai campioni attesi.
+Campioni assenti non vengono inventati; lacune COSMED calcolate anche senza esportazione dettagliata.
+Output dettagliati: False; grafici: False
+Lacune COSMED rilevate: 0
+Finestre: SOLO dal file finestre_3min.csv della pipeline (--results); mai create dal QC.
+Se mancano finestre pipeline, il precedente QC per finestre viene eliminato.
+Finestre pipeline mantenute; associazione Borg non valutata.
+Finestre: metriche diagnostiche; nessuna decisione automatica di esclusione.
+Coperture attese approssimate: cadenza mediana osservata, non specifica hardware.
+Picchi COSMED isolati: euristica conservativa, solo SUSPECT, senza correzione.
+NOTA: soglie di riferimento a riposo/esercizio non sono criteri di invalidità.
+
+RISULTATI:
+Equivital hr: osservati=956 validi=27 sospetti=871 invalidi=58
+Equivital br: osservati=956 validi=879 sospetti=30 invalidi=47
+COSMED vo2: osservati=1312 validi=1308 sospetti=4 invalidi=0
+COSMED vco2: osservati=1312 validi=1307 sospetti=5 invalidi=0
+COSMED ve: osservati=1312 validi=1308 sospetti=4 invalidi=0
+Equivital acc_1s: osservati=4788 validi=4788 sospetti=0 invalidi=0

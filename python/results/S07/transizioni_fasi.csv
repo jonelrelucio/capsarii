@@ -1,0 +1,5 @@
+timestamp,t_s,phase,file,equivital_nominal
+13:37:41.000,10.0,REST,S07(2).xlsx,13:37:41.000
+13:38:02.000,31.0,WARMUP,S07(2).xlsx,13:38:02.000
+13:41:01.000,210.0,EXERCISE,S07(2).xlsx,13:41:01.000
+14:11:02.000,2011.0,RECOVERY,S07(2).xlsx,14:11:02.000

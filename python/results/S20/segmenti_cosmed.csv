@@ -1,0 +1,6 @@
+file,kind,start,end,duration_s,gap_s,note
+S20a.xlsx,segment,11:35:13.000,11:43:54.000,521.0,,intervallo osservato nel file
+S20a.xlsx,internal_gap,11:39:25.000,11:40:30.000,65.0,65.0,lacuna interna: verificare acquisizione
+S20b.xlsx,segment,11:48:40.000,11:57:24.000,524.0,,intervallo osservato nel file
+S20b.xlsx,internal_gap,11:52:56.000,11:54:38.000,102.0,102.0,lacuna interna: verificare acquisizione
+S20a.xlsx -> S20b.xlsx,between_files_gap,11:43:54.000,11:48:40.000,286.0,286.0,discontinuità tra acquisizioni; non interpolare

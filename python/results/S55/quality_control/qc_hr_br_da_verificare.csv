@@ -1,0 +1,13 @@
+window,timestamp,hr,br,hr_confidence,low_hr_confidence,br_confidence,low_br_confidence,ecg_saturation,hr_qc,hr_qc_reason,br_qc,br_qc_reason
+8,17:33:33.531,238.0,49.0,73,Y,90,,,SUSPECT,above_reference;low_hr_confidence,VALID,
+8,17:33:38.531,225.0,49.0,73,Y,90,,,SUSPECT,above_reference;low_hr_confidence,VALID,
+8,17:33:43.531,191.0,49.0,73,Y,90,,,SUSPECT,low_hr_confidence,VALID,
+8,17:33:48.531,125.0,54.0,65,Y,90,,,SUSPECT,low_hr_confidence,SUSPECT,above_exercise_reference
+8,17:33:53.531,123.0,54.0,65,Y,90,,,SUSPECT,low_hr_confidence,SUSPECT,above_exercise_reference
+8,17:33:58.531,120.0,54.0,65,Y,90,,,SUSPECT,low_hr_confidence,SUSPECT,above_exercise_reference
+8,17:34:03.531,121.0,55.0,80,,91,,,VALID,,SUSPECT,above_exercise_reference
+8,17:34:08.531,121.0,55.0,80,,91,,,VALID,,SUSPECT,above_exercise_reference
+8,17:34:13.531,120.0,55.0,80,,91,,,VALID,,SUSPECT,above_exercise_reference
+8,17:34:18.531,118.0,56.0,99,,95,,,VALID,,SUSPECT,above_exercise_reference
+8,17:34:23.531,117.0,56.0,99,,95,,,VALID,,SUSPECT,above_exercise_reference
+8,17:34:28.531,119.0,56.0,99,,95,,,VALID,,SUSPECT,above_exercise_reference

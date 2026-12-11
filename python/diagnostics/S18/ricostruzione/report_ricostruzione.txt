@@ -1,0 +1,10 @@
+DIAGNOSTICA ESPLORATIVA — nessun offset applicato ai risultati ufficiali
+Soglie euristiche: q15=7.044, q85=511.607, low=82.729, upper=284.554; durata minima 600 s.
+{'WARMUP': Timedelta('0 days 16:44:34'), 'EXERCISE': Timedelta('0 days 16:47:41'), 'RECOVERY': Timedelta('0 days 17:17:39'), 'REST_FINAL': Timedelta('0 days 17:19:08')}
+signal interval  offset_s  n_pairs        r       mae
+    hr      all      3550       97 0.953477  2.231959
+    br      all      3590      221 0.942024  2.881516
+    hr    first      3310       55 0.875159 11.963636
+    br    first      3570       84 0.828843  2.377143
+    br   second      3770       81 0.581925  3.897469
+Validazione retrospettiva su Warfighter senza override; etichette COSMED non ground truth strumentale. Soglie non validate indipendentemente.

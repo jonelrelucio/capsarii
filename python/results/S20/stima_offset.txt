@@ -1,0 +1,7 @@
+DIAGNOSTICA: differenze tra transizioni motorie e fasi COSMED, NON offset validato
+estimate_s: -1.5
+mad_s: 1.5
+range_s: 3.0
+status: INCERTO_DA_REVISIONARE
+n_usable: 2
+Per applicare un offset serve revisione umana e --reviewed-offset N.

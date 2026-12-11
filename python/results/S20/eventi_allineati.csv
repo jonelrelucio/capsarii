@@ -1,0 +1,3 @@
+id,minute_from_exercise_start,event,value,source,timestamp_equivital_stimato
+S20,21,incline_percent,7,Participants.xlsx,11:59:45.000
+S20,6.5,cosmed_disconnection,restart at 8 min; stops at 17 min,Participants.xlsx,11:45:15.000

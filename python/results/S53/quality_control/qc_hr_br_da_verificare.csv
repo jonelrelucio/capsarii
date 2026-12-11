@@ -1,0 +1,2 @@
+window,timestamp,hr,br,hr_confidence,low_hr_confidence,br_confidence,low_br_confidence,ecg_saturation,hr_qc,hr_qc_reason,br_qc,br_qc_reason
+4,12:24:14.570,58.0,21.0,98,,100,,,SUSPECT,below_reference,VALID,

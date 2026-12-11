@@ -1,0 +1,8 @@
+SOGGETTO S18
+Orari COSMED ricostruiti come Test Time + t; non equivalgono a sincronizzazione validata.
+Nessun offset applicato. Nessuna interpolazione delle lacune.
+Lacune elencate come distanza tra due campioni consecutivi (non durata esatta dei campioni persi).
+
+S18(2).xlsx: Test Time=15:44:54; campioni=1443; primo=15:44:55; ultimo=16:24:39; fase finale=NONE
+  Confronto con cosmed_temporale.csv: scarto massimo 0.0 s
+ATTENZIONE: etichette di fase non ricostruite da accelerazione; sono riportate solo quelle disponibili in COSMED.

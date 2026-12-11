@@ -1,0 +1,13 @@
+# Raw biosignal datasets (exceed GitHub's 100 MB file size limit)
+python/data/
+materiale/Dati/
+
+# Python caches and environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS files
+.DS_Store
+Thumbs.db

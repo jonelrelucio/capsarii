@@ -1,0 +1,11 @@
+SOGGETTO S17
+Orari COSMED ricostruiti come Test Time + t; non equivalgono a sincronizzazione validata.
+Nessun offset applicato. Nessuna interpolazione delle lacune.
+Lacune elencate come distanza tra due campioni consecutivi (non durata esatta dei campioni persi).
+
+S17a.xlsx: Test Time=15:22:18; campioni=50; primo=15:22:29; ultimo=15:25:05; fase finale=WARMUP
+  Confronto con cosmed_temporale.csv: scarto massimo 0.0 s
+S17b.xlsx: Test Time=15:26:37; campioni=581; primo=15:26:41; ultimo=15:43:32; fase finale=EXERCISE
+  Confronto con cosmed_temporale.csv: scarto massimo 0.0 s
+GAP TRA FILE S17a.xlsx -> S17b.xlsx: 96 s
+ATTENZIONE: etichette di fase non ricostruite da accelerazione; sono riportate solo quelle disponibili in COSMED.

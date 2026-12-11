@@ -1,0 +1,24 @@
+Partecipante: S09 (Warfighter)
+Equivital: Yes | COSMED: Yes
+Note originali: At t = 16 min steepness was set from 10% to 5%. Stroop Test t0 not available
+MODALITA ORARIO: solo HH:MM:SS e durate; nessuna data fittizia.
+ATTENZIONE: la corrispondenza di orario non dimostra che i file siano della stessa sessione.
+Inizio COSMED nominale: 11:47:07.000
+Fine COSMED nominale: 12:17:08.000
+Offset configurato: +0 s; revisionato: False
+Inizio Equivital adottato: 11:47:07.000
+Fine Equivital adottata: 12:17:08.000
+Stato sincronizzazione: PROVVISORIO_NON_VALIDATO
+Stima transizioni (NON offset validato): {'estimate_s': -2.0, 'mad_s': 0.0, 'range_s': 5.0, 'status': 'COERENTE_DA_REVISIONARE', 'n_usable': 3}
+ATTENZIONE: ritardi di movimento e disallineamento orologi non sono separabili dalle sole transizioni.
+Nessuna stima viene applicata automaticamente. Per approvare: --reviewed-offset SECONDI.
+Finestre da 3 min: 10
+File COSMED: S09(2).xlsx
+Intervalli COSMED rilevati: 0
+Finestre con gap COSMED: 0
+Finestre Equivital parziali (soglia esplorativa 80%): 0
+ATTENZIONE: il Test Time COSMED potrebbe non coincidere con t=0.
+Le fasi e gli eventi sono candidati temporali da validare con il grafico.
+I valori HR/BR screened sono diagnostici: soglie iniziali, NON validazione clinica.
+La gestione di ECG/IBI/HRV e l'allineamento Borg richiedono fasi successive.
+Nel Pilot le pause Stroop sono solo etichettate; verificare gli orari reali.

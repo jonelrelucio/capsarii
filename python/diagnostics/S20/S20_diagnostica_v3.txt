@@ -1,0 +1,13 @@
+SOGGETTO S20
+Orari COSMED ricostruiti come Test Time + t; non equivalgono a sincronizzazione validata.
+Nessun offset applicato. Nessuna interpolazione delle lacune.
+Lacune elencate come distanza tra due campioni consecutivi (non durata esatta dei campioni persi).
+
+S20a.xlsx: Test Time=11:35:13; campioni=200; primo=11:35:13; ultimo=11:43:54; fase finale=EXERCISE
+  LACUNA INTERNA: 11:39:25 -> 11:40:30 = 65 s
+  Confronto con cosmed_temporale.csv: scarto massimo 0.0 s
+S20b.xlsx: Test Time=11:48:38; campioni=267; primo=11:48:40; ultimo=11:57:24; fase finale=EXERCISE
+  LACUNA INTERNA: 11:52:56 -> 11:54:38 = 102 s
+  Confronto con cosmed_temporale.csv: scarto massimo 0.0 s
+GAP TRA FILE S20a.xlsx -> S20b.xlsx: 286 s
+ATTENZIONE: etichette di fase non ricostruite da accelerazione; sono riportate solo quelle disponibili in COSMED.

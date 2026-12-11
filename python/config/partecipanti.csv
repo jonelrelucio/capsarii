@@ -1,0 +1,28 @@
+id,protocol,equivital_status,cosmed_status,notes,equivital_file,cosmed_files,offset_seconds,offset_reviewed,exercise_start_override,exercise_end_override
+S01,Warfighter,Yes,Yes,"At t = 25 min respiratory Borg scale 10, so from t = 25 minutes to t = 30 min steepness was set at 3% with 3 km/h speed",S01(1).xlsx,S01(2).xlsx,0,no,,
+S02,Warfighter,Yes,Yes,Steepness 10%,S02(1).csv,S02(2).xlsx,0,no,,
+S03,Warfighter,Yes,Yes,Steepness 10%,S03(1).csv,S03(2).xlsx,0,no,,
+S04,Warfighter,Yes,Yes,Steepness 7%,S04(1).xlsx,S04(2).xlsx,0,no,,
+S05,Warfighter,Yes,Yes,Change of steepness from 7% to 10% at t = 18 minutes,S05(1).xlsx,S05(2).xlsx,0,no,,
+S06,Warfighter,Yes,Yes,Steepness 10%,S06(1).csv,S06(2).xlsx,0,no,,
+S07,Warfighter,Yes,Yes,Steepness 10%,S07(1).csv,S07(2).xlsx,0,no,,
+S08,Warfighter,Yes,Yes,Steepness 10%,S08(1).csv,S08(2).xlsx,0,no,,
+S09,Warfighter,Yes,Yes,At t = 16 min steepness was set from 10% to 5%. Stroop Test t0 not available,S09(1).csv,S09(2).xlsx,0,no,,
+S10,Warfighter,Yes,Yes,"At t= 3 min steepness was set from 10% to 5%, at t = 15 min it was further decreased to 4%",S10(1).csv,S10(2).xlsx,0,no,,
+S12,Warfighter,Yes,Yes,Steepness 10%,S12(1).csv,S12(2).xlsx,0,no,,
+S13,Warfighter,Yes,No,Steepness 10%,,,0,no,,
+S15,Warfighter,Yes,No,At t = 15 min steepness was set from 10% to 7%,,,0,no,,
+S16,Warfighter,Yes,No,Steepness 10%,,,0,no,,
+S17,Warfighter,Yes,Partial,Steepness 10%. Two files for Quark CPET as there was a disconnection mid-acquisition Protocol continued during disconnection; initial REST in S17b is not an actual rest. Exercise boundaries reconstructed from Equivital and accepted by project team.,,,0,no,15:26:05,15:56:10
+S18,Warfighter,Partial,Yes,At t = 15 min steepness was set from 10% to 7%. Equivital starts recording later,,,3570,yes,16:47:41,17:17:39
+S19,Warfighter,Yes,Yes,Steepness 10%,,,0,no,,
+S20,Warfighter,Yes,Partial,"At t = 21 min steepness was set from 10% to 7%. At t = 6.30 min the Quark CPET stopped, started again at t = 8 min, then stopped at t = 17 min (for this reasons you will find two files for Quark CPET)",,,0,no,,12:09:30
+S21,Warfighter,Yes,Yes,Steepness 10%,,,0,no,,
+S50,Pilot,Yes,Yes,Test interrupted at t = 21 min due to excessive fatigue,,,0,no,,16:57:24
+S51,Pilot,Yes,Yes,,,,26610,yes,,
+S52,Pilot,Yes,Yes,,,,0,no,,
+S53,Pilot,Yes,Yes,,,,0,no,,
+S54,Pilot,Yes,Yes,,,,0,no,,
+S55,Pilot,Yes,Yes,Test interrupted at t = 24 min due to excessive fatigue,,,0,no,,
+S56,Pilot,Yes,Yes,,,,0,no,,
+S57,Pilot,Yes,Yes,,,,0,no,,

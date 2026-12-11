@@ -1,0 +1,26 @@
+Partecipante: S17 (Warfighter)
+Equivital: Yes | COSMED: Partial
+Note originali: Steepness 10%. Two files for Quark CPET as there was a disconnection mid-acquisition Protocol continued during disconnection; initial REST in S17b is not an actual rest. Exercise boundaries reconstructed from Equivital and accepted by project team.
+MODALITA ORARIO: solo HH:MM:SS e durate; nessuna data fittizia.
+ATTENZIONE: la corrispondenza di orario non dimostra che i file siano della stessa sessione.
+Inizio COSMED nominale: 15:26:53.000
+Fine COSMED nominale: non disponibile
+Offset configurato: +0 s; revisionato: False
+Inizio Equivital adottato: 15:26:05.000
+Fine Equivital adottata: 15:56:10.000
+Stato sincronizzazione: PROVVISORIO_NON_VALIDATO
+Stima transizioni (NON offset validato): {'estimate_s': None, 'mad_s': None, 'range_s': None, 'status': 'INSUFFICIENTE', 'n_usable': 1}
+ATTENZIONE: ritardi di movimento e disallineamento orologi non sono separabili dalle sole transizioni.
+Nessuna stima viene applicata automaticamente. Per approvare: --reviewed-offset SECONDI.
+Finestre da 3 min: 10
+File COSMED: S17a.xlsx, S17b.xlsx
+Intervalli COSMED rilevati: 1
+Finestre con gap COSMED: 6
+Finestre Equivital parziali (soglia esplorativa 80%): 0
+ATTENZIONE: il Test Time COSMED potrebbe non coincidere con t=0.
+Le fasi e gli eventi sono candidati temporali da validare con il grafico.
+I valori HR/BR screened sono diagnostici: soglie iniziali, NON validazione clinica.
+La gestione di ECG/IBI/HRV e l'allineamento Borg richiedono fasi successive.
+Nel Pilot le pause Stroop sono solo etichettate; verificare gli orari reali.
+Estremi override: ricostruzione manuale distinta dalle etichette COSMED originali.
+Disponibilita COSMED: {'PRESENTE': 4, 'ASSENTE': 4, 'PARZIALE': 2}

@@ -1,0 +1,9 @@
+SOGGETTO S51
+Orari COSMED ricostruiti come Test Time + t; non equivalgono a sincronizzazione validata.
+Nessun offset applicato. Nessuna interpolazione delle lacune.
+Lacune elencate come distanza tra due campioni consecutivi (non durata esatta dei campioni persi).
+
+S51(2).xlsx: Test Time=12:26:58; campioni=1865; primo=12:27:05; ultimo=13:09:04; fase finale=RECOVERY
+  Confronto con cosmed_temporale.csv: scarto massimo 0.0 s
+ATTENZIONE: etichette di fase non ricostruite da accelerazione; sono riportate solo quelle disponibili in COSMED.
+S51: orari Equivital e COSMED discordanti; la vista a tempo relativo NON dimostra allineamento.

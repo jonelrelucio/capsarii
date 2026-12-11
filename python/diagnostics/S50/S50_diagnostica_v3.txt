@@ -1,0 +1,8 @@
+SOGGETTO S50
+Orari COSMED ricostruiti come Test Time + t; non equivalgono a sincronizzazione validata.
+Nessun offset applicato. Nessuna interpolazione delle lacune.
+Lacune elencate come distanza tra due campioni consecutivi (non durata esatta dei campioni persi).
+
+S50(2).xlsx: Test Time=16:32:53; campioni=743; primo=16:32:53; ultimo=16:57:29; fase finale=EXERCISE
+  Confronto con cosmed_temporale.csv: scarto massimo 0.0 s
+ATTENZIONE: etichette di fase non ricostruite da accelerazione; sono riportate solo quelle disponibili in COSMED.

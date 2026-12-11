@@ -1,0 +1,32 @@
+id,minute_from_exercise_start,event,value,source
+S01,25,speed_kmh,3,Participants.xlsx
+S01,25,incline_percent,3,Participants.xlsx
+S04,0,incline_percent,7,Participants.xlsx
+S05,18,incline_percent,10,Participants.xlsx
+S09,16,incline_percent,5,Participants.xlsx
+S10,3,incline_percent,5,Participants.xlsx
+S10,15,incline_percent,4,Participants.xlsx
+S15,15,incline_percent,7,Participants.xlsx
+S17,,cosmed_disconnection,multiple COSMED files,Participants.xlsx
+S18,15,incline_percent,7,Participants.xlsx
+S18,,equivital_late_start,partial recording,Participants.xlsx
+S20,21,incline_percent,7,Participants.xlsx
+S20,6.5,cosmed_disconnection,restart at 8 min; stops at 17 min,Participants.xlsx
+S50,9,stroop_pause,75 s (da verificare sul segnale),protocollo Pilot
+S50,21,stroop_pause,75 s (da verificare sul segnale),protocollo Pilot
+S50,21,early_stop,excessive fatigue,Participants.xlsx
+S51,9,stroop_pause,75 s (da verificare sul segnale),protocollo Pilot
+S51,21,stroop_pause,75 s (da verificare sul segnale),protocollo Pilot
+S52,9,stroop_pause,75 s (da verificare sul segnale),protocollo Pilot
+S52,21,stroop_pause,75 s (da verificare sul segnale),protocollo Pilot
+S53,9,stroop_pause,75 s (da verificare sul segnale),protocollo Pilot
+S53,21,stroop_pause,75 s (da verificare sul segnale),protocollo Pilot
+S54,9,stroop_pause,75 s (da verificare sul segnale),protocollo Pilot
+S54,21,stroop_pause,75 s (da verificare sul segnale),protocollo Pilot
+S55,9,stroop_pause,75 s (da verificare sul segnale),protocollo Pilot
+S55,21,stroop_pause,75 s (da verificare sul segnale),protocollo Pilot
+S55,24,early_stop,excessive fatigue,Participants.xlsx
+S56,9,stroop_pause,75 s (da verificare sul segnale),protocollo Pilot
+S56,21,stroop_pause,75 s (da verificare sul segnale),protocollo Pilot
+S57,9,stroop_pause,75 s (da verificare sul segnale),protocollo Pilot
+S57,21,stroop_pause,75 s (da verificare sul segnale),protocollo Pilot
