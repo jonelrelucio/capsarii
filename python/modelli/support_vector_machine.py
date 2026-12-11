@@ -6,8 +6,9 @@ Modelli e cartelle separate:
   - M0: SVR Base (8 feature, C=1)                       -> python/results/modelli/svm_m0/
   - M1: SVR Extra Selezionate (8 feature, C=1)          -> python/results/modelli/svm_m1/
   - M2: SVR Tutte le Extra (18 feature, C=1)            -> python/results/modelli/svm_m2/
-  - M3: SVR Extra Pesato (8 feature, C=5 + pesi Borg)   -> python/results/modelli/svm_m3/
-  - M4: SVC 3 Fasce (Bassa 0-2, Media 3-5, Alta 6-10)   -> python/results/modelli/svm_m4/
+  - M3: SVR Extra Pesato (8 feature, C=5 + pesi Borg alti)  -> python/results/modelli/svm_m3/
+  - M4: SVC 3 Fasce (Bassa 0-2, Media 3-5, Alta 6-10)       -> python/results/modelli/svm_m4/
+  - M5: SVR Extra Pesato a U (8 feature, C=5 + pesi code)   -> python/results/modelli/svm_m5/
 
 Uso:
   python modelli/support_vector_machine.py
@@ -52,7 +53,7 @@ M0_FEATURES = [
     "protocol_num",
 ]
 
-# M1 / M3 / M4 — Extra Selezionate (8, leggere per embedded + miglior LOSO)
+# M1 / M3 / M4 / M5 — Extra Selezionate (8, leggere per embedded + miglior LOSO)
 M1_FEATURES = [
     "hr_pct_max",
     "hr_cum_mean_bpm",
@@ -122,7 +123,7 @@ def metrics_dict(y_true, y_pred):
     return {"mae": mae, "rmse": rmse, "r2": r2, "spearman": sp, "pearson": pr}
 
 
-def run_loso_reg(X, y, groups, estimator_fn, weight_alpha=0.0):
+def run_loso_reg(X, y, groups, estimator_fn, weight_fn=None):
     logo = LeaveOneGroupOut()
     preds = np.empty_like(y)
     for tr, te in logo.split(X, y, groups):
@@ -131,8 +132,8 @@ def run_loso_reg(X, y, groups, estimator_fn, weight_alpha=0.0):
             ("scaler", StandardScaler()),
             ("model", estimator_fn()),
         ])
-        if weight_alpha > 0.0:
-            w = 1.0 + weight_alpha * y[tr]
+        if weight_fn is not None:
+            w = weight_fn(y[tr])
             pipe.fit(X[tr], y[tr], model__sample_weight=w)
         else:
             pipe.fit(X[tr], y[tr])
@@ -360,17 +361,18 @@ def main():
     p_dum = run_loso_reg(X_m0, y, groups, lambda: DummyRegressor(strategy="mean"))
 
     reg_specs = [
-        ("M0", "Feature Base", "SVR(kernel='rbf', C=1.0, epsilon=0.5)", M0_FEATURES, 1.0, 0.5, 0.0, "#D4882A"),
-        ("M1", "Extra Selezionate", "SVR(kernel='rbf', C=1.0, epsilon=0.5)", M1_FEATURES, 1.0, 0.5, 0.0, "#2B6CB0"),
-        ("M2", "Tutte le Extra", "SVR(kernel='rbf', C=1.0, epsilon=0.5)", M2_FEATURES, 1.0, 0.5, 0.0, "#7C5295"),
-        ("M3", "Extra Pesato", "SVR(kernel='rbf', C=5.0, epsilon=0.25) + sample_weight = 1 + 0.35*Borg_train", M1_FEATURES, 5.0, 0.25, 0.35, "#1F7A6E"),
+        ("M0", "Feature Base", "SVR(kernel='rbf', C=1.0, epsilon=0.5)", M0_FEATURES, 1.0, 0.5, None, "#D4882A"),
+        ("M1", "Extra Selezionate", "SVR(kernel='rbf', C=1.0, epsilon=0.5)", M1_FEATURES, 1.0, 0.5, None, "#2B6CB0"),
+        ("M2", "Tutte le Extra", "SVR(kernel='rbf', C=1.0, epsilon=0.5)", M2_FEATURES, 1.0, 0.5, None, "#7C5295"),
+        ("M3", "Extra Pesato", "SVR(kernel='rbf', C=5.0, epsilon=0.25) + sample_weight = 1 + 0.35*Borg_train", M1_FEATURES, 5.0, 0.25, lambda yt: 1.0 + 0.35 * yt, "#1F7A6E"),
+        ("M5", "Extra Pesato a U", "SVR(kernel='rbf', C=5.0, epsilon=0.25) + sample_weight = 1 + 0.25*(Borg_train - med_train)^2", M1_FEATURES, 5.0, 0.25, lambda yt: 1.0 + 0.25 * (yt - float(np.median(yt))) ** 2, "#C0392B"),
     ]
 
     print("CAPSARII | RIEPILOGO MODELLI SVM (LOSO — 110 righe, 16 soggetti)")
     print(fmt_m("Baseline Dummy (media)", metrics_dict(y, p_dum)))
-    for tag, sub, note, flist, c_val, eps_val, w_alpha, col in reg_specs:
+    for tag, sub, note, flist, c_val, eps_val, w_fn, col in reg_specs:
         Xm = build_X(rows, flist)
-        p_rbf = run_loso_reg(Xm, y, groups, lambda c=c_val, e=eps_val: SVR(kernel="rbf", C=c, epsilon=e, gamma="scale"), weight_alpha=w_alpha)
+        p_rbf = run_loso_reg(Xm, y, groups, lambda c=c_val, e=eps_val: SVR(kernel="rbf", C=c, epsilon=e, gamma="scale"), weight_fn=w_fn)
         out_dir, m_rbf = save_reg_bundle(tag, sub, note, flist, rows, y, groups, protocols, p_dum, p_rbf, col)
         print(fmt_m(f"{tag} — {sub} ({len(flist)} feat)", m_rbf) + f" | range=[{p_rbf.min():.1f},{p_rbf.max():.1f}]")
         print(f"    -> {out_dir}")

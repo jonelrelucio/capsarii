@@ -184,3 +184,24 @@ Sulle stesse **8 feature selezionate** (`hr_pct_max`, `hr_cum_mean_bpm`, `br_mea
 ### Output prodotti
 - `python/results/modelli/svm_m3/` (`report_svm_m3.txt`, `validazione_svm_m3.png`, `predizioni_loso_svm_m3.csv`, `metriche_soggetti_svm_m3.csv`)
 - `python/results/modelli/svm_m4/` (`report_svm_m4.txt`, `validazione_svm_m4.png`, `predizioni_loso_svm_m4.csv`, `metriche_soggetti_svm_m4.csv`)
+
+---
+
+## 12 dicembre 2026 · 00:18 · Nuovo modello `M5` (Extra Pesato a U su entrambe le code)
+
+### Motivazione
+Nel modello `M3` i pesi aumentavano solo verso i voti Borg alti (`6–8`), lasciando un po' schiacciati verso l'alto i voti molto bassi (`Borg 0–1`, solo 17 finestre su 110, mentre `Borg 3` da solo ne conta 37).
+
+### Cosa è stato fatto
+Aggiunto **`M5`** in `python/modelli/support_vector_machine.py` sulle stesse **8 feature selezionate** (`hr_pct_max`, `hr_cum_mean_bpm`, `br_mean_rpm`, `delta_br_from_w1`, `cardio_resp_load`, `acc_std_mean`, `minute_nominal`, `sex_num`) e stessi **16 soggetti / 110 finestre**:
+- **Configurazione:** `SVR(kernel='rbf', C=5.0, epsilon=0.25)` + **peso a U simmetrico** calcolato sul solo training di ogni fold: `sample_weight = 1 + 0,25 × (Borg_train − mediana_train)²` (dà più peso sia alla coda bassa `0–1` sia alla coda alta `6–8`).
+
+### Risultati `M5` (LOSO — nuovo miglior modello)
+- **Globale (16 sogg., 110 finestre):** **`MAE = 0,97`** · **`RMSE = 1,20`** · **`R² = +0,49`** · **`Spearman = +0,70`** · **`Pearson = +0,71`** · range predizioni **`[0,7 ; 6,2]`**
+- **Pilot (6 sogg.):** **`MAE = 0,92`** · `RMSE = 1,18` · `R² = +0,44` · **`Spearman = +0,74`** (es. `S52` scende da `1,11` di `M3` a **`0,88`**)
+- **Warfighter (10 sogg.):** **`MAE = 1,01`** · `RMSE = 1,21` · `R² = +0,41` · `Spearman = +0,61`
+- **Confronto diretto con `M3`:** l'errore sulla fascia bassa (`Borg 0–1`) cala da `1,52` a **`1,31`** mantenendo invariata la qualità su `2–5` (`0,83`) e `6–8` (`1,49`).
+- **Nota metodologica:** validazione interna **LOSO** sui 16 soggetti (non esiste un test set esterno separato; avendo confrontato `M0–M5` sullo stesso LOSO, le metriche di `M5` vanno considerate di validazione interna in attesa di eventuali nuovi soggetti o Nested LOSO).
+
+### Output prodotti
+- `python/results/modelli/svm_m5/` (`report_svm_m5.txt`, `validazione_svm_m5.png`, `predizioni_loso.csv`, `risultati_per_soggetto.csv`)
