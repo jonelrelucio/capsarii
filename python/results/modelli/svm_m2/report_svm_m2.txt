@@ -1,16 +1,17 @@
 CAPSARII | SVR — M2 (Tutte le Extra, 18 FEATURE)
 Dataset: dataset_borg_wearable.csv | Righe: 110 | Soggetti: 16 (Warfighter: 67, Pilot: 43)
 Feature (18): hr_best_mean_bpm, hr_best_slope_bpm_min, rmssd_ms, br_mean_rpm, br_slope_rpm_min, acc_std_mean, minute_nominal, protocol_num, sex_num, bmi, hr_pct_max, hr_cum_mean_bpm, br_cum_mean_rpm, delta_br_from_w1, cardio_resp_load, acc_cum_mean, skin_temp_mean_c, delta_skin_temp_c
-Validazione: Leave-One-Subject-Out (LOSO).
+Configurazione: SVR(kernel='rbf', C=1.0, epsilon=0.5)
+Range predizioni LOSO: [1.46, 4.88] (Reale: [0.0, 8.0])
 Baseline Dummy: modello di riferimento che ignora i sensori e prevede sempre la media dei voti Borg del training.
 
 --- Confronto Globale (LOSO) ---
-  Baseline Dummy (media)       | MAE=1.307 | RMSE=1.764 | R2=-0.095 | Spearman=-0.704 | Pearson=-0.787
-  M2 — SVR RBF (18 feat)       | MAE=1.244 | RMSE=1.560 | R2=+0.144 | Spearman=+0.491 | Pearson=+0.392
+  Baseline Dummy (media)         | MAE=1.307 | RMSE=1.764 | R2=-0.095 | Spearman=-0.704 | Pearson=-0.787
+  M2 — SVR RBF (18 feat)         | MAE=1.244 | RMSE=1.560 | R2=+0.144 | Spearman=+0.491 | Pearson=+0.392
 
 --- Dettaglio per Protocollo (M2 — SVR RBF) ---
-  Warfighter (10 sogg.)        | MAE=1.297 | RMSE=1.631 | R2=-0.071 | Spearman=+0.278 | Pearson=+0.189
-  Pilot (6 sogg.)              | MAE=1.160 | RMSE=1.443 | R2=+0.171 | Spearman=+0.508 | Pearson=+0.433
+  Warfighter (10 sogg.)          | MAE=1.297 | RMSE=1.631 | R2=-0.071 | Spearman=+0.278 | Pearson=+0.189
+  Pilot (6 sogg.)                | MAE=1.160 | RMSE=1.443 | R2=+0.171 | Spearman=+0.508 | Pearson=+0.433
 
 --- MAE per singolo soggetto ---
   ID   Prot         N BorgM  Dummy    SVR

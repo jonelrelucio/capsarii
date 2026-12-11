@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""CAPSARII: Support Vector Regression (SVR) su dataset wearable (HR + BR + ACC, 110 righe, 16 soggetti),
+"""CAPSARII: Support Vector Machine (SVR / SVC) su dataset wearable (HR + BR + ACC, 110 righe, 16 soggetti),
 validato con Leave-One-Subject-Out (LOSO).
 
 Modelli e cartelle separate:
-  - M0 (Feature Base, 8)        -> python/results/modelli/svm_m0/
-  - M1 (Extra Selezionate, 8)   -> python/results/modelli/svm_m1/
-  - M2 (Tutte le Extra, 18)     -> python/results/modelli/svm_m2/
+  - M0: SVR Base (8 feature, C=1)                       -> python/results/modelli/svm_m0/
+  - M1: SVR Extra Selezionate (8 feature, C=1)          -> python/results/modelli/svm_m1/
+  - M2: SVR Tutte le Extra (18 feature, C=1)            -> python/results/modelli/svm_m2/
+  - M3: SVR Extra Pesato (8 feature, C=5 + pesi Borg)   -> python/results/modelli/svm_m3/
+  - M4: SVC 3 Fasce (Bassa 0-2, Media 3-5, Alta 6-10)   -> python/results/modelli/svm_m4/
 
 Uso:
   python modelli/support_vector_machine.py
@@ -16,13 +18,20 @@ from pathlib import Path
 
 import numpy as np
 from scipy.stats import spearmanr
-from sklearn.dummy import DummyRegressor
+from sklearn.dummy import DummyRegressor, DummyClassifier
 from sklearn.impute import SimpleImputer
-from sklearn.metrics import mean_absolute_error, root_mean_squared_error, r2_score
+from sklearn.metrics import (
+    accuracy_score,
+    confusion_matrix,
+    f1_score,
+    mean_absolute_error,
+    r2_score,
+    root_mean_squared_error,
+)
 from sklearn.model_selection import LeaveOneGroupOut
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
-from sklearn.svm import SVR
+from sklearn.svm import SVC, SVR
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -43,7 +52,7 @@ M0_FEATURES = [
     "protocol_num",
 ]
 
-# M1 — Extra Selezionate (8, leggere per embedded + miglior LOSO)
+# M1 / M3 / M4 — Extra Selezionate (8, leggere per embedded + miglior LOSO)
 M1_FEATURES = [
     "hr_pct_max",
     "hr_cum_mean_bpm",
@@ -68,6 +77,16 @@ M2_FEATURES = M0_FEATURES + [
     "skin_temp_mean_c",
     "delta_skin_temp_c",
 ]
+
+CLASS_NAMES = ["Bassa (0–2)", "Media (3–5)", "Alta (6–10)"]
+
+
+def borg_to_class(v):
+    if v <= 2.0:
+        return 0
+    if v <= 5.0:
+        return 1
+    return 2
 
 
 def load_rows(csv_path):
@@ -103,24 +122,42 @@ def metrics_dict(y_true, y_pred):
     return {"mae": mae, "rmse": rmse, "r2": r2, "spearman": sp, "pearson": pr}
 
 
-def run_loso(X, y, groups, estimator):
+def run_loso_reg(X, y, groups, estimator_fn, weight_alpha=0.0):
     logo = LeaveOneGroupOut()
     preds = np.empty_like(y)
     for tr, te in logo.split(X, y, groups):
         pipe = Pipeline([
             ("imputer", SimpleImputer(strategy="median")),
             ("scaler", StandardScaler()),
-            ("model", estimator),
+            ("model", estimator_fn()),
         ])
-        pipe.fit(X[tr], y[tr])
+        if weight_alpha > 0.0:
+            w = 1.0 + weight_alpha * y[tr]
+            pipe.fit(X[tr], y[tr], model__sample_weight=w)
+        else:
+            pipe.fit(X[tr], y[tr])
         preds[te] = np.clip(pipe.predict(X[te]), 0.0, 10.0)
+    return preds
+
+
+def run_loso_cls(X, y_cls, groups, estimator_fn):
+    logo = LeaveOneGroupOut()
+    preds = np.empty_like(y_cls)
+    for tr, te in logo.split(X, y_cls, groups):
+        pipe = Pipeline([
+            ("imputer", SimpleImputer(strategy="median")),
+            ("scaler", StandardScaler()),
+            ("model", estimator_fn()),
+        ])
+        pipe.fit(X[tr], y_cls[tr])
+        preds[te] = pipe.predict(X[te])
     return preds
 
 
 def fmt_m(label, m):
     sp = f"{m['spearman']:+.3f}" if math.isfinite(m["spearman"]) else "  ND  "
     pr = f"{m['pearson']:+.3f}" if math.isfinite(m["pearson"]) else "  ND  "
-    return f"  {label:28s} | MAE={m['mae']:.3f} | RMSE={m['rmse']:.3f} | R2={m['r2']:+.3f} | Spearman={sp} | Pearson={pr}"
+    return f"  {label:30s} | MAE={m['mae']:.3f} | RMSE={m['rmse']:.3f} | R2={m['r2']:+.3f} | Spearman={sp} | Pearson={pr}"
 
 
 def write_csv(path, rows):
@@ -130,7 +167,7 @@ def write_csv(path, rows):
         w.writerows(rows)
 
 
-def save_model_bundle(tag, subtitle, feat_list, rows, y, groups, protocols, p_dum, p_rbf, bar_color):
+def save_reg_bundle(tag, subtitle, extra_note, feat_list, rows, y, groups, protocols, p_dum, p_rbf, bar_color):
     out_dir = MODELS_OUT_ROOT / f"svm_{tag.lower()}"
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -165,7 +202,8 @@ def save_model_bundle(tag, subtitle, feat_list, rows, y, groups, protocols, p_du
         f"CAPSARII | SVR — {tag} ({subtitle}, {len(feat_list)} FEATURE)",
         f"Dataset: {DATASET_CSV.name} | Righe: {len(y)} | Soggetti: {len(subj_list)} (Warfighter: {int(np.sum(wf_mask))}, Pilot: {int(np.sum(pl_mask))})",
         f"Feature ({len(feat_list)}): {', '.join(feat_list)}",
-        "Validazione: Leave-One-Subject-Out (LOSO).",
+        f"Configurazione: {extra_note}",
+        f"Range predizioni LOSO: [{float(p_rbf.min()):.2f}, {float(p_rbf.max()):.2f}] (Reale: [{float(y.min()):.1f}, {float(y.max()):.1f}])",
         "Baseline Dummy: modello di riferimento che ignora i sensori e prevede sempre la media dei voti Borg del training.",
         "",
         "--- Confronto Globale (LOSO) ---",
@@ -185,7 +223,7 @@ def save_model_bundle(tag, subtitle, feat_list, rows, y, groups, protocols, p_du
     ]) + "\n"
     (out_dir / f"report_svm_{tag.lower()}.txt").write_text(rep, encoding="utf-8")
 
-    # Plot individuale pulito per il modello
+    # Plot individuale pulito per il modello di regressione
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.5, 5.4), gridspec_kw={"width_ratios": [1.0, 1.25]})
     xl = np.linspace(0, 9, 100)
     ax1.fill_between(xl, np.clip(xl - 1, 0, 10), np.clip(xl + 1, 0, 10), color="#E6F4F1", alpha=0.8, label="Banda ±1 punto Borg")
@@ -219,25 +257,127 @@ def save_model_bundle(tag, subtitle, feat_list, rows, y, groups, protocols, p_du
     return out_dir, m_rbf
 
 
+def save_m4_classifier(feat_list, rows, y, groups, protocols):
+    out_dir = MODELS_OUT_ROOT / "svm_m4"
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    X = build_X(rows, feat_list)
+    y_cls = np.array([borg_to_class(v) for v in y], dtype=int)
+    p_dum = run_loso_cls(X, y_cls, groups, lambda: DummyClassifier(strategy="most_frequent"))
+    p_svc = run_loso_cls(X, y_cls, groups, lambda: SVC(kernel="rbf", C=1.0, gamma="scale", class_weight="balanced"))
+
+    acc_dum = float(accuracy_score(y_cls, p_dum))
+    f1_dum = float(f1_score(y_cls, p_dum, average="macro"))
+    acc_svc = float(accuracy_score(y_cls, p_svc))
+    f1_svc = float(f1_score(y_cls, p_svc, average="macro"))
+    cm = confusion_matrix(y_cls, p_svc, labels=[0, 1, 2])
+
+    wf_mask = protocols == "Warfighter"
+    pl_mask = protocols == "Pilot"
+    subj_list = sorted(set(groups), key=lambda s: int(s[1:]))
+
+    subj_rows = []
+    for s in subj_list:
+        m = groups == s
+        subj_rows.append({
+            "subject": s, "protocol": protocols[m][0], "n_windows": int(np.sum(m)),
+            "acc_dummy_pct": round(100.0 * float(accuracy_score(y_cls[m], p_dum[m])), 1),
+            "acc_svc_pct": round(100.0 * float(accuracy_score(y_cls[m], p_svc[m])), 1),
+        })
+    write_csv(out_dir / "risultati_per_soggetto.csv", subj_rows)
+    write_csv(out_dir / "predizioni_loso.csv", [
+        {
+            "subject": r["subject"], "protocol": r["protocol"], "window_active": r["window_active"],
+            "minute_nominal": r["minute_nominal"], "borg_reale": round(float(y[i]), 2),
+            "classe_reale": CLASS_NAMES[y_cls[i]],
+            "classe_pred_svc": CLASS_NAMES[p_svc[i]],
+            "corretto": bool(y_cls[i] == p_svc[i]),
+        } for i, r in enumerate(rows)
+    ])
+
+    rep = "\n".join([
+        f"CAPSARII | SVC — M4 (CLASSIFICAZIONE 3 FASCE DI FATICA, {len(feat_list)} FEATURE)",
+        f"Dataset: {DATASET_CSV.name} | Righe: {len(y)} | Soggetti: {len(subj_list)}",
+        f"Classi: 0 = {CLASS_NAMES[0]} (n={int(np.sum(y_cls==0))}), 1 = {CLASS_NAMES[1]} (n={int(np.sum(y_cls==1))}), 2 = {CLASS_NAMES[2]} (n={int(np.sum(y_cls==2))})",
+        f"Feature ({len(feat_list)}): {', '.join(feat_list)}",
+        "Configurazione: SVC(kernel='rbf', C=1.0, class_weight='balanced'), validazione LOSO.",
+        "",
+        "--- Confronto Globale (LOSO) ---",
+        f"  Baseline Dummy (classe piu' frequente) | Acc={100*acc_dum:5.1f}% | Macro-F1={f1_dum:.3f}",
+        f"  M4 — SVC 3 Fasce (balanced)            | Acc={100*acc_svc:5.1f}% | Macro-F1={f1_svc:.3f}",
+        f"  M4 — Warfighter (10 sogg.)             | Acc={100*accuracy_score(y_cls[wf_mask], p_svc[wf_mask]):5.1f}% | Macro-F1={f1_score(y_cls[wf_mask], p_svc[wf_mask], average='macro'):.3f}",
+        f"  M4 — Pilot (6 sogg.)                   | Acc={100*accuracy_score(y_cls[pl_mask], p_svc[pl_mask]):5.1f}% | Macro-F1={f1_score(y_cls[pl_mask], p_svc[pl_mask], average='macro'):.3f}",
+        "",
+        "--- Matrice di confusione (righe = Reale, colonne = Predetto) ---",
+        f"  {'':14s} {'Bassa':>8s} {'Media':>8s} {'Alta':>8s}",
+        f"  {'Bassa (0-2)':14s} {cm[0,0]:8d} {cm[0,1]:8d} {cm[0,2]:8d}",
+        f"  {'Media (3-5)':14s} {cm[1,0]:8d} {cm[1,1]:8d} {cm[1,2]:8d}",
+        f"  {'Alta  (6-10)':14s} {cm[2,0]:8d} {cm[2,1]:8d} {cm[2,2]:8d}",
+        "",
+        "--- Accuratezza per soggetto ---",
+        f"  {'ID':4s} {'Prot':10s} {'N':>3s} {'Dummy%':>7s} {'SVC%':>7s}",
+    ] + [
+        f"  {sr['subject']:4s} {sr['protocol']:10s} {sr['n_windows']:3d} {sr['acc_dummy_pct']:7.1f} {sr['acc_svc_pct']:7.1f}"
+        for sr in subj_rows
+    ]) + "\n"
+    (out_dir / "report_svm_m4.txt").write_text(rep, encoding="utf-8")
+
+    # Plot M4: Matrice di confusione (sx) + Accuratezza per soggetto (dx)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.5, 5.4), gridspec_kw={"width_ratios": [1.0, 1.3]})
+    cm_pct = cm / np.maximum(cm.sum(axis=1, keepdims=True), 1) * 100.0
+    ax1.imshow(cm_pct, cmap="YlGnBu", vmin=0, vmax=100)
+    ax1.set_xticks([0, 1, 2], labels=CLASS_NAMES, fontweight="bold")
+    ax1.set_yticks([0, 1, 2], labels=CLASS_NAMES, fontweight="bold")
+    ax1.set_xlabel("Fascia Predetta (LOSO)", fontweight="bold")
+    ax1.set_ylabel("Fascia Reale", fontweight="bold")
+    for i in range(3):
+        for j in range(3):
+            col_t = "white" if cm_pct[i, j] > 55 else "#1E293B"
+            ax1.text(j, i, f"{cm[i,j]}\n({cm_pct[i,j]:.0f}%)", ha="center", va="center",
+                     fontsize=10.5, fontweight="bold", color=col_t)
+    ax1.set_title(f"M4 — Matrice di Confusione (LOSO)\nAccuracy={100*acc_svc:.1f}% | Macro-F1={f1_svc:.2f}", fontweight="bold", color="#1B365D")
+
+    xs = np.arange(len(subj_rows)); bw = 0.36
+    ax2.bar(xs - bw / 2, [r["acc_dummy_pct"] for r in subj_rows], bw, color="#CBD5E1", label=f"Dummy ({100*acc_dum:.1f}%)")
+    ax2.bar(xs + bw / 2, [r["acc_svc_pct"] for r in subj_rows], bw, color="#1B365D", label=f"M4 SVC 3 Fasce ({100*acc_svc:.1f}%)")
+    ax2.axhline(100 * acc_svc, color="#1B365D", ls="--", lw=0.9, alpha=0.7)
+    ax2.set_xticks(xs); ax2.set_xticklabels([r["subject"] for r in subj_rows], fontweight="bold", rotation=35)
+    ax2.set_ylabel("Accuratezza (%)", fontweight="bold"); ax2.set_ylim(0, 112)
+    ax2.set_title("M4 — Accuratezza per soggetto (LOSO)", fontweight="bold", color="#1B365D")
+    ax2.grid(axis="y", ls="--", lw=0.4, alpha=0.5); ax2.legend(loc="upper right", frameon=True, facecolor="white", fontsize=8.5)
+    ax2.spines["top"].set_visible(False); ax2.spines["right"].set_visible(False)
+
+    fig.suptitle("CAPSARII — Support Vector Machine (SVC) · M4 (Classificazione 3 Fasce di Fatica)", fontsize=12.2, fontweight="bold", color="#1B365D", y=1.01)
+    fig.tight_layout()
+    fig.savefig(out_dir / "validazione_svm_m4.png", dpi=150, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+    return out_dir, acc_svc, f1_svc
+
+
 def main():
     rows, y, groups, protocols = load_rows(DATASET_CSV)
     X_m0 = build_X(rows, M0_FEATURES)
-    p_dum = run_loso(X_m0, y, groups, DummyRegressor(strategy="mean"))
+    p_dum = run_loso_reg(X_m0, y, groups, lambda: DummyRegressor(strategy="mean"))
 
-    specs = [
-        ("M0", "Feature Base", M0_FEATURES, "#D4882A"),
-        ("M1", "Extra Selezionate", M1_FEATURES, "#1F7A6E"),
-        ("M2", "Tutte le Extra", M2_FEATURES, "#7C5295"),
+    reg_specs = [
+        ("M0", "Feature Base", "SVR(kernel='rbf', C=1.0, epsilon=0.5)", M0_FEATURES, 1.0, 0.5, 0.0, "#D4882A"),
+        ("M1", "Extra Selezionate", "SVR(kernel='rbf', C=1.0, epsilon=0.5)", M1_FEATURES, 1.0, 0.5, 0.0, "#2B6CB0"),
+        ("M2", "Tutte le Extra", "SVR(kernel='rbf', C=1.0, epsilon=0.5)", M2_FEATURES, 1.0, 0.5, 0.0, "#7C5295"),
+        ("M3", "Extra Pesato", "SVR(kernel='rbf', C=5.0, epsilon=0.25) + sample_weight = 1 + 0.35*Borg_train", M1_FEATURES, 5.0, 0.25, 0.35, "#1F7A6E"),
     ]
 
-    print("CAPSARII | RIEPILOGO SVR RBF (LOSO — 110 righe, 16 soggetti)")
+    print("CAPSARII | RIEPILOGO MODELLI SVM (LOSO — 110 righe, 16 soggetti)")
     print(fmt_m("Baseline Dummy (media)", metrics_dict(y, p_dum)))
-    for tag, sub, flist, col in specs:
+    for tag, sub, note, flist, c_val, eps_val, w_alpha, col in reg_specs:
         Xm = build_X(rows, flist)
-        p_rbf = run_loso(Xm, y, groups, SVR(kernel="rbf", C=1.0, epsilon=0.5, gamma="scale"))
-        out_dir, m_rbf = save_model_bundle(tag, sub, flist, rows, y, groups, protocols, p_dum, p_rbf, col)
-        print(fmt_m(f"{tag} — SVR RBF ({len(flist)} feat)", m_rbf))
-        print(f"    -> salvato in {out_dir}")
+        p_rbf = run_loso_reg(Xm, y, groups, lambda c=c_val, e=eps_val: SVR(kernel="rbf", C=c, epsilon=e, gamma="scale"), weight_alpha=w_alpha)
+        out_dir, m_rbf = save_reg_bundle(tag, sub, note, flist, rows, y, groups, protocols, p_dum, p_rbf, col)
+        print(fmt_m(f"{tag} — {sub} ({len(flist)} feat)", m_rbf) + f" | range=[{p_rbf.min():.1f},{p_rbf.max():.1f}]")
+        print(f"    -> {out_dir}")
+
+    out_m4, acc4, f14 = save_m4_classifier(M1_FEATURES, rows, y, groups, protocols)
+    print(f"  {'M4 — SVC 3 Fasce (8 feat)':30s} | Acc={100*acc4:.1f}% | Macro-F1={f14:.3f}")
+    print(f"    -> {out_m4}")
 
 
 if __name__ == "__main__":

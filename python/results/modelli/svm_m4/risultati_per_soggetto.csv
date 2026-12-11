@@ -1,0 +1,17 @@
+subject,protocol,n_windows,acc_dummy_pct,acc_svc_pct
+S03,Warfighter,10,50.0,70.0
+S05,Warfighter,10,50.0,80.0
+S06,Warfighter,10,100.0,50.0
+S08,Warfighter,2,100.0,100.0
+S12,Warfighter,6,33.3,33.3
+S17,Warfighter,10,60.0,70.0
+S18,Warfighter,1,100.0,0.0
+S19,Warfighter,8,100.0,87.5
+S20,Warfighter,7,28.6,100.0
+S21,Warfighter,3,66.7,0.0
+S51,Pilot,5,80.0,80.0
+S52,Pilot,10,10.0,70.0
+S53,Pilot,10,30.0,70.0
+S55,Pilot,8,37.5,75.0
+S56,Pilot,3,33.3,100.0
+S57,Pilot,7,42.9,85.7

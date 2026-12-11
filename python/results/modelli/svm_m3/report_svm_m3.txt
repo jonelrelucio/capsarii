@@ -1,0 +1,33 @@
+CAPSARII | SVR — M3 (Extra Pesato, 8 FEATURE)
+Dataset: dataset_borg_wearable.csv | Righe: 110 | Soggetti: 16 (Warfighter: 67, Pilot: 43)
+Feature (8): hr_pct_max, hr_cum_mean_bpm, br_mean_rpm, delta_br_from_w1, cardio_resp_load, acc_std_mean, minute_nominal, sex_num
+Configurazione: SVR(kernel='rbf', C=5.0, epsilon=0.25) + sample_weight = 1 + 0.35*Borg_train
+Range predizioni LOSO: [1.07, 6.18] (Reale: [0.0, 8.0])
+Baseline Dummy: modello di riferimento che ignora i sensori e prevede sempre la media dei voti Borg del training.
+
+--- Confronto Globale (LOSO) ---
+  Baseline Dummy (media)         | MAE=1.307 | RMSE=1.764 | R2=-0.095 | Spearman=-0.704 | Pearson=-0.787
+  M3 — SVR RBF (8 feat)          | MAE=1.005 | RMSE=1.221 | R2=+0.475 | Spearman=+0.666 | Pearson=+0.696
+
+--- Dettaglio per Protocollo (M3 — SVR RBF) ---
+  Warfighter (10 sogg.)          | MAE=1.026 | RMSE=1.205 | R2=+0.415 | Spearman=+0.543 | Pearson=+0.661
+  Pilot (6 sogg.)                | MAE=0.972 | RMSE=1.247 | R2=+0.381 | Spearman=+0.681 | Pearson=+0.702
+
+--- MAE per singolo soggetto ---
+  ID   Prot         N BorgM  Dummy    SVR
+  S03  Warfighter  10  2.50   0.67   1.02
+  S05  Warfighter  10  2.70   0.79   0.94
+  S06  Warfighter  10  3.00   0.12   0.95
+  S08  Warfighter   2  4.00   0.91   0.74
+  S12  Warfighter   6  6.50   3.59   1.41
+  S17  Warfighter  10  2.80   1.06   0.98
+  S18  Warfighter   1  3.00   0.11   1.68
+  S19  Warfighter   8  3.00   0.12   1.13
+  S20  Warfighter   7  5.86   2.94   0.56
+  S21  Warfighter   3  5.00   1.94   1.70
+  S51  Pilot        5  4.40   1.39   1.18
+  S52  Pilot       10  1.30   1.99   1.11
+  S53  Pilot       10  1.70   1.70   1.35
+  S55  Pilot        8  2.88   1.66   0.82
+  S56  Pilot        3  2.33   0.80   0.21
+  S57  Pilot        7  2.86   1.02   0.59

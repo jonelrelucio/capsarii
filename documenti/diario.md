@@ -152,3 +152,35 @@ Tutti e tre usano la stessa SVM di regressione (`SVR`) sugli stessi 16 soggetti 
 ```powershell
 python python\modelli\support_vector_machine.py
 ```
+
+---
+
+## 12 dicembre 2026 · 00:10 · Nuovi modelli `M3` (Extra Pesato) e `M4` (Classificazione 3 Fasce)
+
+### Problema osservato nei plot di `M0` / `M1` / `M2`
+Guardando gli scatter plot, le predizioni di `M1` restavano compresse in una banda stretta (`[1,5 ; 4,4]`) vicino alla media (`3,1`), perché nell'83% delle finestre la fatica reale è tra `0` e `4` e l'SVR standard (`C = 1`, `epsilon = 0,5`, senza pesi) "gioca sul sicuro" appiattendo i voti alti (`6–8`).
+
+### Cosa è stato aggiunto in `python/modelli/support_vector_machine.py`
+Sulle stesse **8 feature selezionate** (`hr_pct_max`, `hr_cum_mean_bpm`, `br_mean_rpm`, `delta_br_from_w1`, `cardio_resp_load`, `acc_std_mean`, `minute_nominal`, `sex_num`) e stesse **110 finestre / 16 soggetti** in validazione **LOSO**, sono stati aggiunti due nuovi modelli:
+
+- **`M3` — SVR RBF Extra Pesato (regressione continua, il migliore):**
+  - Configurazione: `SVR(kernel='rbf', C=5.0, epsilon=0.25)` + pesi sui campioni di training `1 + 0,35 × Borg_reale` per dare più importanza ai casi di fatica alta (senza mai usare i voti del soggetto di test).
+  - Confrontato anche con altri algoritmi (`Ridge`, `Gradient Boosting`, `Random Forest`) e con modelli solo `BR+ACC` (206 righe): **`M3` resta il modello migliore in assoluto**.
+- **`M4` — SVC RBF 3 Fasce di Fatica (classificazione):**
+  - Configurazione: `SVC(kernel='rbf', C=1.0, class_weight='balanced')`, divide la scala Borg in **3 fasce operative**: **Bassa (`0–2`, `n=40`)**, **Media (`3–5`, `n=58`)**, **Alta (`6–10`, `n=12`)**.
+
+### Risultati (LOSO)
+- **Baseline Dummy (media / classe più frequente):**
+  - Regressione: `MAE = 1,31` · `RMSE = 1,76` · `R² = -0,10`
+  - Classificazione: `Accuracy = 52,7%` · `Macro-F1 = 0,23`
+- **`M3` — SVR RBF Extra Pesato (8 feat):**
+  - **`MAE = 1,00`** · **`RMSE = 1,22`** · **`R² = +0,48`** · **`Spearman = +0,67`** · **`Pearson = +0,70`**
+  - **Range predizioni:** **`[1,1 ; 6,2]`** (sbloccata la compressione sulla media; es. su `S20` l'errore scende da `2,94` a `0,56`, su `S12` da `3,59` a `1,41`).
+  - Per protocollo: **Pilot `MAE = 0,97`** (`Pearson = +0,70`) · **Warfighter `MAE = 1,03`** (`Pearson = +0,66`).
+- **`M4` — SVC RBF 3 Fasce (8 feat, `balanced`):**
+  - **`Accuracy = 70,9%`** · **`Macro-F1 = 0,67`** (Warfighter `67,2%`, Pilot `76,7%`).
+  - **Matrice di confusione:** Bassa `28/40` (`70%`), Media `45/58` (`78%`), Alta `5/12` (`42%`), con **0 errori estremi** (mai scambiata *Bassa* con *Alta* o viceversa).
+
+### Output prodotti
+- `python/results/modelli/svm_m3/` (`report_svm_m3.txt`, `validazione_svm_m3.png`, `predizioni_loso_svm_m3.csv`, `metriche_soggetti_svm_m3.csv`)
+- `python/results/modelli/svm_m4/` (`report_svm_m4.txt`, `validazione_svm_m4.png`, `predizioni_loso_svm_m4.csv`, `metriche_soggetti_svm_m4.csv`)
