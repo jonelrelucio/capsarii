@@ -1,0 +1,36 @@
+CAPSARII | DATASET FINALE WEARABLE CON TARGET BORG CR10
+Solo canali Equivital (HR originale + HR/IBI ricostruiti da ECG + BR + ACC).
+Pilot: finestre sul TEMPO ATTIVO (pause Stroop da 75 s escluse); S55 tagliato a 17:37:30 (t=24 min attivi).
+Esclusioni target: S54 escluso (Borg costante a 0 su tutti i 14 punti).
+
+Soggetti inclusi:                23
+Finestre attive totali:          224
+Finestre con Borg CR10 presente: 224/224
+ML-ready (HR + BR + ACC + Borg): 110/224 (49.1%) — di cui 10 recuperate grazie a ECG grezzo
+ML-ready (BR + ACC + Borg):      206/224 (92.0%)
+
+Riepilogo per soggetto:
+ID   Prot       Fin Borg HR+BR+ACC BR+ACC
+S01  Warfighter  10   10         0     10
+S02  Warfighter  10   10         0     10
+S03  Warfighter  10   10        10     10
+S04  Warfighter  10   10         0     10
+S05  Warfighter  10   10        10     10
+S06  Warfighter  10   10        10     10
+S07  Warfighter  10   10         0      6
+S08  Warfighter  10   10         2     10
+S09  Warfighter  10   10         0      8
+S10  Warfighter  10   10         0     10
+S12  Warfighter  10   10         6     10
+S17  Warfighter  10   10        10     10
+S18  Warfighter  10   10         1      8
+S19  Warfighter  10   10         8     10
+S20  Warfighter  10   10         7     10
+S21  Warfighter  10   10         3      5
+S50  Pilot        6    6         0      6
+S51  Pilot       10   10         5      5
+S52  Pilot       10   10        10     10
+S53  Pilot       10   10        10     10
+S55  Pilot        8    8         8      8
+S56  Pilot       10   10         3     10
+S57  Pilot       10   10         7     10

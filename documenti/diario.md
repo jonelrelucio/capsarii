@@ -1,6 +1,6 @@
 # Diario di Lavoro — Progetto CAPSARII
 
-## 11 dicembre 2026 · 17:00 – 22:05
+## 11 dicembre 2026 · 17:00 – 20:05
 
 ### Cosa è stato fatto oggi
 1. **Rapporto del progetto in PDF (`documenti/CAPSARII_Rapporto_Ricerca.pdf`):** documento a due colonne (5 pagine) che riassume cosa si sta facendo, obiettivi, risultati finora e cosa manca.
@@ -50,4 +50,47 @@ In pratica prende il segnale elettrico grezzo del cuore della fascia **Equivital
 ```powershell
 python python\src\ricostruisci_hr_da_ecg.py --id S19
 python python\src\ricostruisci_hr_da_ecg.py --all
+```
+
+---
+
+## 11 dicembre 2026 · 20:30 – 22:22
+
+### Cosa è stato fatto
+1. **Verifica dei voti Borg (`materiale/Dati/Borg.xlsx`) sui casi critici:**
+   - **Pause Stroop nel gruppo *Pilot* (`t = 9` e `t = 21`):** verificato che durante le due pause da 75 s il voto Borg **non scende** (resta stabile o sale), mentre battito e movimento da fermo calano → tenerle dentro la media falserebbe i dati del modello.
+   - **Stop anticipato di `S55`:** verificato al secondo su accelerometro e transizioni COSMED che smette di pedalare alle **`17:37:25–17:37:30`** (esattamente **24 minuti di tempo attivo**, escludendo le due pause Stroop da 75 s). Confermato anche dai voti Borg: picco `6` al minuto 24, poi `5` (`t=27`) e `4` (`t=30`) di recupero.
+   - **Scoperta chiave sul protocollo *Pilot*:** controllati tutti gli 8 soggetti (`S50`–`S57`) in `transizioni_fasi.csv`; i 3 blocchi attivi durano sempre `540 s + 720 s + 540 s = 1800 s` (30 minuti attivi esatti, 10 finestre pulite da 3 minuti con le pause Stroop messe in pausa dal cronometro).
+   - **Esclusione di `S54`:** ha risposto `0` fisso su tutti e 14 i punti Borg → escluso di default dal dataset finale (includibile all'occorrenza con `--include-s54`).
+2. **Aggiornato `python/config/partecipanti.csv`:** aggiunto `exercise_end_override = 17:37:30` per `S55`.
+3. **Creato il nuovo script `python/src/costruisci_dataset_borg.py`** ed eseguito sui 23 soggetti inclusi (`S54` escluso).
+
+---
+
+### Come funziona `costruisci_dataset_borg.py`
+Prende gli output già pronti della pipeline, del QC e della ricostruzione ECG — senza modificare i file precedenti — e costruisce la tabella finale pronta per il Machine Learning:
+
+1. **Costruisce le finestre attive da 3 minuti:**
+   - Per i *Warfighter* usa le finestre standard di `finestre_3min.csv`.
+   - Per i *Pilot* taglia i blocchi `EXERCISE` sul **tempo attivo**, saltando al secondo le due pause Stroop (`REST`, 75 s) e rispettando gli stop anticipati (`S50` e `S55`).
+2. **Abbina i voti Borg CR10** da `materiale/Dati/Borg.xlsx` al minuto nominale corrispondente (`3, 6, ..., 30`), senza mai inventare valori mancanti.
+3. **Estrae feature solo indossabili (Equivital, zero dipendenza da COSMED):**
+   - `HR` migliore (`ORIG` se valido ≥ 80%, altrimenti `REC_ECG` dove la ricostruzione è affidabile): media, mediana, std, pendenza (bpm/min) e copertura.
+   - `RMSSD` (HRV) dagli intervalli `IBI` ricostruiti (solo su battiti consecutivi < 1,5 s).
+   - `BR` (frequenza respiratoria): media, mediana, std, pendenza e copertura.
+   - `ACC` (accelerometria 1 s): media, `acc_std` medio/mediano/IQR e copertura.
+4. **Salva** il dataset finale in `python/results/dataset_borg_wearable.csv` e il riepilogo in `python/results/dataset_borg_wearable_report.txt`.
+
+---
+
+### Risultati del dataset finale (`dataset_borg_wearable.csv`)
+- **23 soggetti inclusi (`S54` escluso) · 224 finestre attive totali** (`224/224` con voto Borg CR10 abbinato).
+- **Finestre pronte per ML complete (`HR + BR + ACC + Borg`):** **110 / 224 (49,1%)** — di cui **10 recuperate grazie alla ricostruzione da ECG grezzo**.
+- **Finestre pronte senza HR (`BR + ACC + Borg`):** **206 / 224 (92,0%)**.
+- **Matrice finale:** salvata in `python/results/qc_audit/matrici/matrice_dataset_finale_borg.png` (stesso stile delle matrici QC, con il valore Borg CR10 in ogni cella).
+- **Verifica su `S55`:** 8 finestre attive pulite (`t = 3..24`, F10 di recupero esclusa), con progressione coerente `Borg 0 → 1 → 2 → 2 → 3 → 4 → 5 → 6` e `HR 101 → 141 bpm`.
+
+### Come rieseguire lo script
+```powershell
+python python\src\costruisci_dataset_borg.py
 ```
