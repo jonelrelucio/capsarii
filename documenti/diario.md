@@ -1,8 +1,8 @@
 # Diario di Lavoro — Progetto CAPSARII
 
-## 11 dicembre 2026 · 17:00 – 20:05
+## 11 dicembre 2026 · 
 
-### Cosa è stato fatto oggi
+### Cosa è stato fatto
 1. **Rapporto del progetto in PDF (`documenti/CAPSARII_Rapporto_Ricerca.pdf`):** documento a due colonne (5 pagine) che riassume cosa si sta facendo, obiettivi, risultati finora e cosa manca.
 2. **Grafici grezzi per paziente (`python/results/plot_ecg_hr/`):** 24 immagini (una per soggetto) con `ECG1`, `ECG2` e `HR` originale divisi per finestre da 3 minuti, con la copertura HR stimata nel titolo.
 3. **Nuovo script di ricostruzione del battito cardiaco (`python/src/ricostruisci_hr_da_ecg.py`):** progettato fin dall'inizio con filtro spettrale rigoroso (`Low/Mid ≤ 2`) ed eseguito su tutti i 24 soggetti.
@@ -54,7 +54,7 @@ python python\src\ricostruisci_hr_da_ecg.py --all
 
 ---
 
-## 11 dicembre 2026 · 20:30 – 22:22
+## 11 dicembre 2026 ·
 
 ### Cosa è stato fatto
 1. **Verifica dei voti Borg (`materiale/Dati/Borg.xlsx`) sui casi critici:**
@@ -97,8 +97,7 @@ python python\src\costruisci_dataset_borg.py
 
 ---
 
-## 11 dicembre 2026 · 22:55 (12 dicembre)
-
+## 11 dicembre 2026 · 
 ### Primo modello ML (`M0`): Support Vector Machine (`python/modelli/support_vector_machine.py`)
 Creata la cartella `python/modelli/` con il primo modello predittivo (**`M0` — SVM in versione regressione con kernel RBF, chiamata `SVR`** *Support Vector Regression*, perché prevede un numero continuo da 0 a 10 invece di una classe):
 - **Dataset:** 110 finestre complete (`HR + BR + ACC`) su **16 soggetti** (10 Warfighter, 6 Pilot), zero colonne COSMED.
@@ -155,7 +154,7 @@ python python\modelli\support_vector_machine.py
 
 ---
 
-## 12 dicembre 2026 · 00:10 · Nuovi modelli `M3` (Extra Pesato) e `M4` (Classificazione 3 Fasce)
+## 12 dicembre 2026 · Nuovi modelli `M3` (Extra Pesato) e `M4` (Classificazione 3 Fasce)
 
 ### Problema osservato nei plot di `M0` / `M1` / `M2`
 Guardando gli scatter plot, le predizioni di `M1` restavano compresse in una banda stretta (`[1,5 ; 4,4]`) vicino alla media (`3,1`), perché nell'83% delle finestre la fatica reale è tra `0` e `4` e l'SVR standard (`C = 1`, `epsilon = 0,5`, senza pesi) "gioca sul sicuro" appiattendo i voti alti (`6–8`).
@@ -187,7 +186,7 @@ Sulle stesse **8 feature selezionate** (`hr_pct_max`, `hr_cum_mean_bpm`, `br_mea
 
 ---
 
-## 12 dicembre 2026 · 00:18 · Nuovo modello `M5` (Extra Pesato a U su entrambe le code)
+## 12 dicembre 2026 · 3:18 · Nuovo modello `M5` (Extra Pesato a U su entrambe le code)
 
 ### Motivazione
 Nel modello `M3` i pesi aumentavano solo verso i voti Borg alti (`6–8`), lasciando un po' schiacciati verso l'alto i voti molto bassi (`Borg 0–1`, solo 17 finestre su 110, mentre `Borg 3` da solo ne conta 37).
@@ -208,7 +207,7 @@ Aggiunto **`M5`** in `python/modelli/support_vector_machine.py` sulle stesse **8
 
 ---
 
-## 12 dicembre 2026 · 00:40 · Nuovo modello `gpr_m0` (Gaussian Process Regression)
+## 12 dicembre 2026 · Nuovo modello `gpr_m0` (Gaussian Process Regression)
 
 ### Cosa è stato fatto
 Esplorati diversi kernel di *Gaussian Process Regression* (`RBF`, `Matérn 1.5/2.5`, `RationalQuadratic`, `DotProduct`, ARD libero vs vincolato, rumore uniforme vs eteroscedastico) sulle stesse **8 feature wearable** (`hr_pct_max`, `hr_cum_mean_bpm`, `br_mean_rpm`, `delta_br_from_w1`, `cardio_resp_load`, `acc_std_mean`, `minute_nominal`, `sex_num`) e stessi **16 soggetti / 110 finestre** in validazione **LOSO**, creando il nuovo script `python/modelli/gaussian_process_regression.py` (`gpr_m0`):
@@ -240,7 +239,7 @@ python python\modelli\gaussian_process_regression.py
 
 ---
 
-## 12 dicembre 2026 · 00:50 · Nuovo miglior modello SVM: `M6` (`svm_m6`, Composito `Lin8 + RBF4`)
+## 12 dicembre 2026 ·  Nuovo miglior modello SVM: `M6` (`svm_m6`, Composito `Lin8 + RBF4`)
 
 ### Cosa è stato fatto
 Esplorati in modo sistematico kernel SVR standard (`RBF`, `Poly`, `NuSVR`), kernel compositi (`Lineare + RBF`) e sottoinsiemi di feature sulle stesse **8 feature wearable** (`hr_pct_max`, `hr_cum_mean_bpm`, `br_mean_rpm`, `delta_br_from_w1`, `cardio_resp_load`, `acc_std_mean`, `minute_nominal`, `sex_num`) e stessi **16 soggetti / 110 finestre** in **LOSO**, aggiungendo **`M6`** (`svm_m6`) in `python/modelli/support_vector_machine.py`:
@@ -268,7 +267,7 @@ Esplorati in modo sistematico kernel SVR standard (`RBF`, `Poly`, `NuSVR`), kern
 
 ---
 
-## 12 dicembre 2026 · 01:05 · Nuovo modello `ensemble_m0` (`svm_m6` + `gpr_m0` + EMA causale)
+## 12 dicembre 2026 ·  Nuovo modello `ensemble_m0` (`svm_m6` + `gpr_m0` + EMA causale)
 
 ### Cosa è stato fatto
 Creato il nuovo script `python/modelli/ensemble.py` che combina dentro ogni fold LOSO i due migliori modelli trovati finora sulle stesse **8 feature wearable** (`hr_pct_max`, `hr_cum_mean_bpm`, `br_mean_rpm`, `delta_br_from_w1`, `cardio_resp_load`, `acc_std_mean`, `minute_nominal`, `sex_num`) e stessi **16 soggetti / 110 finestre**:
@@ -291,7 +290,7 @@ python python\modelli\ensemble.py
 
 ---
 
-## 12 dicembre 2026 · 01:25 · Confronto completo di altre 3 famiglie: `linear_m0`, `krr_m0`, `rf_m0`
+## 12 dicembre 2026 · Confronto completo di altre 3 famiglie: `linear_m0`, `krr_m0`, `rf_m0`
 
 ### Cosa è stato fatto
 Per avere un benchmark completo tra tutte le principali famiglie di modelli (sempre sulle stesse **8 feature wearable**: `hr_pct_max`, `hr_cum_mean_bpm`, `br_mean_rpm`, `delta_br_from_w1`, `cardio_resp_load`, `acc_std_mean`, `minute_nominal`, `sex_num`, e stessi **16 soggetti / 110 finestre** in **LOSO**), sono stati creati tre nuovi script autonomi con i rispettivi migliori modelli:
