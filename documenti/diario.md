@@ -265,3 +265,26 @@ Esplorati in modo sistematico kernel SVR standard (`RBF`, `Poly`, `NuSVR`), kern
 
 ### Output prodotti
 - `python/results/modelli/svm_m6/` (`report_svm_m6.txt`, `validazione_svm_m6.png`, `predizioni_loso.csv`, `risultati_per_soggetto.csv`)
+
+---
+
+## 12 dicembre 2026 · 01:05 · Nuovo modello `ensemble_m0` (`svm_m6` + `gpr_m0` + EMA causale)
+
+### Cosa è stato fatto
+Creato il nuovo script `python/modelli/ensemble.py` che combina dentro ogni fold LOSO i due migliori modelli trovati finora sulle stesse **8 feature wearable** (`hr_pct_max`, `hr_cum_mean_bpm`, `br_mean_rpm`, `delta_br_from_w1`, `cardio_resp_load`, `acc_std_mean`, `minute_nominal`, `sex_num`) e stessi **16 soggetti / 110 finestre**:
+- **Formula `ensemble_m0`:** **`75% svm_m6`** (`SVR Lin8+RBF4`, `C=2,0`, `eps=0,15`) + **`25% gpr_m0`** (`GPR DotProduct + RBF ARD`, `alpha=0,30`) + **filtro EMA causale** (`beta = 0,75`, usa solo passato e presente per smorzare piccoli picchi isolati da rumore in tempo reale) + **stima di incertezza `±1σ`** ereditata dalla GPR.
+
+### Risultati `ensemble_m0` (LOSO)
+- **Globale (16 sogg., 110 finestre):** **`MAE = 0,712`** · **`RMSE = 0,890`** · **`R² = +0,721`** · **`Spearman = +0,827`** · **`Pearson = +0,850`** · range predizioni **`[0,7 ; 6,8]`** *(vs Dummy `1,31`, `gpr_m0` `0,771`, `svm_m6` `0,715`, blend `75/25` senza EMA `0,724`)*.
+- **Per protocollo:** **Warfighter (10 sogg.)** `MAE = 0,73` (`R² = +0,68`) · **Pilot (6 sogg.)** **`MAE = 0,69`** (`R² = +0,69`, **`Spearman = +0,86`**).
+- **Per fascia di fatica:** Bassa `0–1` **`MAE = 0,60`** · Media `2–5` **`MAE = 0,65`** · Alta `6–8` `MAE = 1,32` (**14/16 soggetti con `MAE < 1,00`**).
+- **Incertezza predittiva (`±1σ` da GPR):** **`80,9%`** entro `±1σ` e **`98,2%`** entro `±2σ`.
+- **Nota:** `svm_m6` e `gpr_m0` sono molto correlati tra loro (`r = 0,985`); il contributo principale del miglioramento viene dal filtro EMA causale, mentre la GPR aggiunge le bande `±1σ` (costo totale embedded ~7 KB per le medie, o ~3,1 KB scegliendo solo `svm_m6` + EMA).
+
+### Output prodotti & come eseguirlo
+- `python/modelli/ensemble.py`
+- `python/results/modelli/ensemble_m0/` (`report_ensemble_m0.txt`, `validazione_ensemble_m0.png`, `predizioni_loso.csv`, `risultati_per_soggetto.csv`)
+
+```powershell
+python python\modelli\ensemble.py
+```
