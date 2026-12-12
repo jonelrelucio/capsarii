@@ -1,0 +1,54 @@
+CAPSARII | MODELLO LINEARE — linear_m0 (Lasso Sparso con Interazioni a Coppie, 8 FEATURE)
+Dataset: dataset_borg_wearable.csv | Righe: 110 | Soggetti: 16 (Warfighter: 67, Pilot: 43)
+Feature (8): hr_pct_max, hr_cum_mean_bpm, br_mean_rpm, delta_br_from_w1, cardio_resp_load, acc_std_mean, minute_nominal, sex_num
+Configurazione: PolynomialFeatures(degree=2, interaction_only=True) + Lasso(alpha=0.04)
+Termini non nulli (mediana LOSO): 13 / 36 | Train MAE medio: 0.506
+Range predizioni LOSO: [0.00, 6.86] (Reale: [0.0, 8.0])
+
+--- Confronto Globale (LOSO) ---
+  Baseline Dummy (media)                 | MAE=1.307 | RMSE=1.764 | R2=-0.095 | Spearman=-0.704 | Pearson=-0.787
+  Lineare puro (Huber, 8 termini)        | MAE=1.081 | RMSE=1.354 | R2=+0.355 | Spearman=+0.636 | Pearson=+0.612
+  linear_m0 — Lasso Interazioni          | MAE=0.728 | RMSE=1.017 | R2=+0.636 | Spearman=+0.842 | Pearson=+0.804
+
+--- Dettaglio per Protocollo (linear_m0) ---
+  Warfighter (10 sogg.)                  | MAE=0.787 | RMSE=1.061 | R2=+0.546 | Spearman=+0.767 | Pearson=+0.751
+  Pilot (6 sogg.)                        | MAE=0.638 | RMSE=0.943 | R2=+0.646 | Spearman=+0.875 | Pearson=+0.805
+
+--- Errore MAE per Fascia di Fatica (linear_m0) ---
+  Bassa (0-1, n=17)  : MAE = 0.655
+  Media (2-5, n=81)  : MAE = 0.586
+  Alta  (6-8, n=12)  : MAE = 1.790
+
+--- Coefficienti principali (mediana sui 16 fold, feature standardizzate) ---
+  acc_std_mean                        : +0.690
+  hr_cum_mean_bpm acc_std_mean        : +0.679
+  minute_nominal                      : +0.524
+  delta_br_from_w1                    : +0.383
+  minute_nominal sex_num              : +0.377
+  hr_cum_mean_bpm br_mean_rpm         : -0.372
+  sex_num                             : +0.296
+  br_mean_rpm delta_br_from_w1        : +0.190
+  br_mean_rpm acc_std_mean            : -0.171
+  cardio_resp_load sex_num            : +0.139
+  hr_cum_mean_bpm                     : +0.051
+  hr_pct_max minute_nominal           : +0.037
+  br_mean_rpm minute_nominal          : +0.000
+
+--- MAE per singolo soggetto ---
+  ID   Prot         N BorgM  Dummy  Huber  LinM0
+  S03  Warfighter  10  2.50   0.67   0.89   0.97
+  S05  Warfighter  10  2.70   0.79   0.78   0.31
+  S06  Warfighter  10  3.00   0.12   0.88   0.79
+  S08  Warfighter   2  4.00   0.91   0.25   0.47
+  S12  Warfighter   6  6.50   3.59   2.60   2.14
+  S17  Warfighter  10  2.80   1.06   0.66   0.59
+  S18  Warfighter   1  3.00   0.11   1.00   0.33
+  S19  Warfighter   8  3.00   0.12   1.12   0.55
+  S20  Warfighter   7  5.86   2.94   1.05   0.45
+  S21  Warfighter   3  5.00   1.94   1.59   1.46
+  S51  Pilot        5  4.40   1.39   1.30   0.96
+  S52  Pilot       10  1.30   1.99   0.86   0.45
+  S53  Pilot       10  1.70   1.70   0.71   0.35
+  S55  Pilot        8  2.88   1.66   1.81   1.23
+  S56  Pilot        3  2.33   0.80   1.64   0.19
+  S57  Pilot        7  2.86   1.02   0.99   0.60

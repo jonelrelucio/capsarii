@@ -1,0 +1,17 @@
+subject,protocol,n_windows,borg_mean,mae_dummy,mae_huber_puro,mae_linear_m0
+S03,Warfighter,10,2.5,0.67,0.89,0.974
+S05,Warfighter,10,2.7,0.79,0.782,0.311
+S06,Warfighter,10,3.0,0.12,0.884,0.791
+S08,Warfighter,2,4.0,0.907,0.246,0.467
+S12,Warfighter,6,6.5,3.587,2.603,2.136
+S17,Warfighter,10,2.8,1.056,0.663,0.595
+S18,Warfighter,1,3.0,0.11,0.999,0.331
+S19,Warfighter,8,3.0,0.118,1.121,0.547
+S20,Warfighter,7,5.86,2.935,1.046,0.452
+S21,Warfighter,3,5.0,1.944,1.595,1.459
+S51,Pilot,5,4.4,1.39,1.296,0.958
+S52,Pilot,10,1.3,1.99,0.857,0.449
+S53,Pilot,10,1.7,1.7,0.709,0.351
+S55,Pilot,8,2.88,1.657,1.815,1.231
+S56,Pilot,3,2.33,0.798,1.635,0.188
+S57,Pilot,7,2.86,1.018,0.995,0.602

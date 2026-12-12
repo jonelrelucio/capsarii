@@ -1,0 +1,47 @@
+CAPSARII | RANDOM FOREST — rf_m0 (8 FEATURE)
+Dataset: dataset_borg_wearable.csv | Righe: 110 | Soggetti: 16 (Warfighter: 67, Pilot: 43)
+Feature (8): hr_pct_max, hr_cum_mean_bpm, br_mean_rpm, delta_br_from_w1, cardio_resp_load, acc_std_mean, minute_nominal, sex_num
+Configurazione: RandomForestRegressor(n_estimators=300, max_depth=5, min_samples_leaf=2, max_features='sqrt', random_state=42)
+Train MAE medio: 0.445 | Range predizioni LOSO: [0.90, 5.17] (Reale: [0.0, 8.0])
+
+--- Confronto Globale (LOSO) ---
+  Baseline Dummy (media)               | MAE=1.307 | RMSE=1.764 | R2=-0.095 | Spearman=-0.704 | Pearson=-0.787
+  rf_m0 — Random Forest (300 alberi)   | MAE=1.131 | RMSE=1.392 | R2=+0.319 | Spearman=+0.605 | Pearson=+0.564
+
+--- Dettaglio per Protocollo (rf_m0) ---
+  Warfighter (10 sogg.)                | MAE=1.146 | RMSE=1.391 | R2=+0.220 | Spearman=+0.513 | Pearson=+0.482
+  Pilot (6 sogg.)                      | MAE=1.108 | RMSE=1.393 | R2=+0.228 | Spearman=+0.572 | Pearson=+0.511
+
+--- Errore MAE per Fascia di Fatica (rf_m0) ---
+  Bassa (0-1, n=17)  : MAE = 1.410
+  Media (2-5, n=81)  : MAE = 0.845
+  Alta  (6-8, n=12)  : MAE = 2.670
+
+--- Importanza delle Feature (media sui 16 fold) ---
+  acc_std_mean        :  22.3%
+  hr_cum_mean_bpm     :  21.7%
+  delta_br_from_w1    :  17.1%
+  hr_pct_max          :  10.7%
+  cardio_resp_load    :  10.5%
+  br_mean_rpm         :   9.1%
+  minute_nominal      :   7.0%
+  sex_num             :   1.6%
+
+--- MAE per singolo soggetto ---
+  ID   Prot         N BorgM  Dummy    RF0
+  S03  Warfighter  10  2.50   0.67   1.03
+  S05  Warfighter  10  2.70   0.79   0.58
+  S06  Warfighter  10  3.00   0.12   0.73
+  S08  Warfighter   2  4.00   0.91   0.79
+  S12  Warfighter   6  6.50   3.59   2.35
+  S17  Warfighter  10  2.80   1.06   0.74
+  S18  Warfighter   1  3.00   0.11   0.82
+  S19  Warfighter   8  3.00   0.12   1.33
+  S20  Warfighter   7  5.86   2.94   1.71
+  S21  Warfighter   3  5.00   1.94   2.29
+  S51  Pilot        5  4.40   1.39   1.26
+  S52  Pilot       10  1.30   1.99   1.83
+  S53  Pilot       10  1.70   1.70   0.93
+  S55  Pilot        8  2.88   1.66   1.01
+  S56  Pilot        3  2.33   0.80   0.25
+  S57  Pilot        7  2.86   1.02   0.69

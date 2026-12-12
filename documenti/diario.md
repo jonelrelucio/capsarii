@@ -288,3 +288,39 @@ Creato il nuovo script `python/modelli/ensemble.py` che combina dentro ogni fold
 ```powershell
 python python\modelli\ensemble.py
 ```
+
+---
+
+## 12 dicembre 2026 · 01:25 · Confronto completo di altre 3 famiglie: `linear_m0`, `krr_m0`, `rf_m0`
+
+### Cosa è stato fatto
+Per avere un benchmark completo tra tutte le principali famiglie di modelli (sempre sulle stesse **8 feature wearable**: `hr_pct_max`, `hr_cum_mean_bpm`, `br_mean_rpm`, `delta_br_from_w1`, `cardio_resp_load`, `acc_std_mean`, `minute_nominal`, `sex_num`, e stessi **16 soggetti / 110 finestre** in **LOSO**), sono stati creati tre nuovi script autonomi con i rispettivi migliori modelli:
+
+1. **`linear_m0` (`python/modelli/linear_model.py` → `python/results/modelli/linear_m0/`):**
+   - `PolynomialFeatures(degree=2, interaction_only=True)` + `Lasso(alpha=0,04)` (solo **13 termini non nulli** su 36!).
+   - **`MAE = 0,728`** · `RMSE = 1,017` · `R² = +0,636` · **`Spearman = +0,842`** *(record assoluto di Spearman)* · `Pearson = +0,804` · Warfighter `0,79`, Pilot **`0,64`** (vs lineare puro `Huber` senza interazioni `MAE = 1,081`).
+   - **Embedded:** **< 0,2 KB di Flash** (una singola equazione algebrica di 13 termini, senza `expf()`). Unico limite: sottostima `S12` (`MAE = 2,14`).
+2. **`krr_m0` (`python/modelli/kernel_ridge.py` → `python/results/modelli/krr_m0/`):**
+   - `KernelRidge(alpha=0,10)` con kernel composito `Lin8 + RBF4` (`0,05*(X@Y.T + 1) + exp(-0,20*||X_core − Y_core||²)`), soluzione analitica chiusa.
+   - **`MAE = 0,721`** · **`RMSE = 0,899`** · **`R² = +0,716`** · `Spearman = +0,824` · **`Pearson = +0,851`** · Warfighter `0,79`, **Pilot `0,62`** *(record assoluto sui Pilot; 14/16 soggetti `< 1,00`)*.
+3. **`rf_m0` (`python/modelli/random_forest.py` → `python/results/modelli/rf_m0/`):**
+   - `RandomForestRegressor(n_estimators=300, max_depth=5, min_samples_leaf=2, max_features='sqrt')`.
+   - `MAE = 1,131` · `RMSE = 1,392` · `R² = +0,319` · `Spearman = +0,605` · range `[0,9 ; 5,2]`. Conferma che gli alberi decisionali su soli 16 soggetti non riescono a estrapolare sui voti alti (`S12 = 2,35`, `S21 = 2,28`) e restano nettamente dietro ai modelli continui/kernel.
+
+### Classifica riassuntiva di tutte le famiglie (LOSO — 16 sogg., 110 finestre)
+| Pos. | Modello | Famiglia | MAE | RMSE | R² | Spearman | Pearson | Warfighter | Pilot | Flash MCU |
+|---:|---|---|---:|---:|---:|---:|---:|---:|---:|---|
+| 1 | **`ensemble_m0`** | SVR + GPR + EMA | **`0,712`** | **`0,890`** | **`+0,721`** | `+0,827` | `+0,850` | `0,73` | `0,69` | ~7 KB |
+| 2 | **`svm_m6`** | SVR (`Lin8+RBF4`) | `0,715` | `0,892` | `+0,720` | `+0,828` | `+0,849` | **`0,72`** | `0,71` | ~3,1 KB |
+| 3 | **`krr_m0`** | Kernel Ridge (`Lin8+RBF4`) | `0,721` | `0,899` | `+0,716` | `+0,824` | **`+0,851`** | `0,79` | **`0,62`** | ~4 KB |
+| 4 | **`linear_m0`** | Lineare Lasso (13 termini) | `0,728` | `1,017` | `+0,636` | **`+0,842`** | `+0,804` | `0,79` | `0,64` | **< 0,2 KB** |
+| 5 | **`gpr_m0`** | Gaussian Process ARD | `0,771` | `0,959` | `+0,677` | `+0,791` | `+0,825` | `0,81` | `0,72` | ~4 KB |
+| 6 | **`rf_m0`** | Random Forest (300 alberi) | `1,131` | `1,392` | `+0,319` | `+0,605` | `+0,564` | `1,15` | `1,11` | ~80 KB |
+| — | *Dummy* | Media (baseline) | `1,307` | `1,764` | `-0,095` | `-0,704` | `-0,787` | — | — | — |
+
+### Output prodotti & come eseguirli
+```powershell
+python python\modelli\linear_model.py
+python python\modelli\kernel_ridge.py
+python python\modelli\random_forest.py
+```
